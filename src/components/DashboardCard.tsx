@@ -1,0 +1,173 @@
+'use client';
+
+import { ReactNode } from 'react';
+
+interface DashboardCardProps {
+  title: string;
+  value: string | number | null;
+  unit?: string;
+  subtitle?: string;
+  icon?: ReactNode;
+  trend?: 'up' | 'down' | 'neutral';
+  trendValue?: string;
+}
+
+export function DashboardCard({
+  title,
+  value,
+  unit,
+  subtitle,
+  icon,
+  trend,
+  trendValue,
+}: DashboardCardProps) {
+  const displayValue = value ?? '—';
+
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
+          {title}
+        </span>
+        {icon && <span className="text-slate-400">{icon}</span>}
+      </div>
+      <div className="flex items-baseline gap-2">
+        <span className="text-3xl font-bold text-slate-900 dark:text-white">
+          {displayValue}
+        </span>
+        {unit && (
+          <span className="text-lg text-slate-500 dark:text-slate-400">{unit}</span>
+        )}
+      </div>
+      {subtitle && (
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          {subtitle}
+        </p>
+      )}
+      {trend && trendValue && (
+        <div className="flex items-center gap-1 mt-2">
+          <span
+            className={`text-sm font-medium ${
+              trend === 'up'
+                ? 'text-green-600 dark:text-green-400'
+                : trend === 'down'
+                ? 'text-red-600 dark:text-red-400'
+                : 'text-slate-500'
+            }`}
+          >
+            {trend === 'up' ? '↑' : trend === 'down' ? '↓' : '→'}{' '}
+            {trendValue}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface TrainingLoadCardProps {
+  ctl: number | null;
+  atl: number | null;
+  tsb: number | null;
+}
+
+export function TrainingLoadCard({ ctl, atl, tsb }: TrainingLoadCardProps) {
+  const getTsgColor = (tsb: number | null) => {
+    if (tsb === null) return 'text-slate-500';
+    if (tsb > 25) return 'text-blue-600 dark:text-blue-400';
+    if (tsb > 15) return 'text-green-600 dark:text-green-400';
+    if (tsb > 5) return 'text-yellow-600 dark:text-yellow-400';
+    if (tsb > -5) return 'text-orange-600 dark:text-orange-400';
+    return 'text-red-600 dark:text-red-400';
+  };
+
+  const getTsgLabel = (tsb: number | null) => {
+    if (tsb === null) return '—';
+    if (tsb > 25) return 'Fresh';
+    if (tsb > 15) return 'Optimal';
+    if (tsb > 5) return 'Good';
+    if (tsb > -5) return 'Neutral';
+    if (tsb > -15) return 'Tired';
+    return 'Exhausted';
+  };
+
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+      <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-4">
+        Training Load
+      </h3>
+      <div className="grid grid-cols-3 gap-4">
+        <div>
+          <div className="text-2xl font-bold text-slate-900 dark:text-white">
+            {ctl ?? '—'}
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">CTL (Fitness)</div>
+        </div>
+        <div>
+          <div className="text-2xl font-bold text-slate-900 dark:text-white">
+            {atl ?? '—'}
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">ATL (Fatigue)</div>
+        </div>
+        <div>
+          <div className={`text-2xl font-bold ${getTsgColor(tsb)}`}>
+            {tsb ?? '—'}
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            TSB ({getTsgLabel(tsb)})
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface ZoneChartProps {
+  zoneTime: number[];
+}
+
+export function ZoneChart({ zoneTime }: ZoneChartProps) {
+  const totalSeconds = zoneTime.reduce((sum, t) => sum + t, 0);
+  const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
+  const colors = [
+    'bg-slate-400',
+    'bg-green-500',
+    'bg-yellow-500',
+    'bg-orange-500',
+    'bg-red-500',
+  ];
+
+  const formatTime = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    if (hours > 0) return `${hours}h ${mins}m`;
+    return `${mins}m`;
+  };
+
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+      <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-4">
+        Time in Zones
+      </h3>
+      <div className="flex items-end gap-2 h-32">
+        {zoneTime.map((time, i) => {
+          const percentage = totalSeconds > 0 ? (time / totalSeconds) * 100 : 0;
+          return (
+            <div key={i} className="flex-1 flex flex-col items-center gap-1">
+              <div
+                className={`w-full rounded-t ${colors[i]} transition-all`}
+                style={{ height: `${Math.max(percentage, 2)}%` }}
+                title={`${zones[i]}: ${formatTime(time)}`}
+              />
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {zones[i]}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex justify-between text-xs text-slate-500 dark:text-slate-400">
+        <span>Total: {formatTime(totalSeconds)}</span>
+      </div>
+    </div>
+  );
+}
