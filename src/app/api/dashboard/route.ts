@@ -123,7 +123,10 @@ export async function GET() {
       getStatsForPeriod('year'),
     ]);
 
+    const { newest } = getDateRange('day');
     const recentActivity = await client.activities.listActivities({
+      oldest: '2020-01-01',
+      newest,
       limit: 1,
     });
 
