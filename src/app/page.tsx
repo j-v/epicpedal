@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { TimePeriodTabs } from '@/components/TimePeriodTabs';
 import { DashboardCard, TrainingLoadCard, ZoneChart } from '@/components/DashboardCard';
+import { useSettings } from '@/components/SettingsContext';
+import { SettingsDialog } from '@/components/SettingsDialog';
 
 interface DashboardData {
   day: PeriodStats;
@@ -52,8 +54,25 @@ function formatDate(dateStr: string): string {
   });
 }
 
-function formatDistance(meters: number): string {
-  return (meters / 1000).toFixed(1);
+function formatDistance(km: number, imperial: boolean): string {
+  if (imperial) {
+    return (km * 0.621371).toFixed(1);
+  }
+  return km.toFixed(1);
+}
+
+function formatElevation(meters: number, imperial: boolean): string {
+  if (imperial) {
+    return Math.round(meters * 3.28084).toString();
+  }
+  return Math.round(meters).toString();
+}
+
+function formatSpeed(metersPerSec: number, imperial: boolean): string {
+  if (imperial) {
+    return (metersPerSec * 2.23694).toFixed(1);
+  }
+  return (metersPerSec * 3.6).toFixed(1);
 }
 
 export default function Dashboard() {
@@ -61,6 +80,8 @@ export default function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { unitSystem } = useSettings();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,17 +137,31 @@ export default function Dashboard() {
   if (!data) return null;
 
   const stats = data[activePeriod as keyof DashboardData] as PeriodStats;
+  const isImperial = unitSystem === 'imperial';
+  const distanceUnit = isImperial ? 'mi' : 'km';
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
       <div className="max-w-6xl mx-auto px-4 py-8">
-        <header className="mb-8">
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">
-            Bike Dashboard
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400">
-            Your training stats from intervals.icu
-          </p>
+        <header className="mb-8 flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">
+              Bike Dashboard
+            </h1>
+            <p className="text-slate-500 dark:text-slate-400">
+              Your training stats from intervals.icu
+            </p>
+          </div>
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
+            aria-label="Settings"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </button>
         </header>
 
         {data.latestActivity && (
@@ -152,7 +187,7 @@ export default function Dashboard() {
                   <div className="flex gap-6">
                     <div>
                       <div className="text-2xl font-bold">
-                        {formatDistance(data.latestActivity.distance)} km
+                        {formatDistance(data.latestActivity.distance, unitSystem === 'imperial')} {unitSystem === 'imperial' ? 'mi' : 'km'}
                       </div>
                       <div className="text-sm text-white/80">Distance</div>
                     </div>
@@ -164,7 +199,7 @@ export default function Dashboard() {
                     </div>
                     <div>
                       <div className="text-2xl font-bold">
-                        {Math.round(data.latestActivity.elevation)} m
+                        {formatElevation(data.latestActivity.elevation, unitSystem === 'imperial')} {unitSystem === 'imperial' ? 'ft' : 'm'}
                       </div>
                       <div className="text-sm text-white/80">Elevation</div>
                     </div>
@@ -194,31 +229,52 @@ export default function Dashboard() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-              <DashboardCard
-                title="Distance"
-                value={stats.distance}
-                unit="km"
-                subtitle={`${stats.activityCount} activities`}
-              />
-              <DashboardCard
-                title="Elevation"
-                value={stats.elevation}
-                unit="m"
-              />
-              <DashboardCard
-                title="Training Load"
-                value={stats.load}
-                unit="tss"
-              />
-              <DashboardCard
-                title="Avg Speed"
-                value={
+              {(() => {
+                const isImperial = unitSystem === 'imperial';
+                const distanceUnit = isImperial ? 'mi' : 'km';
+                const elevationUnit = isImperial ? 'ft' : 'm';
+                const speedUnit = isImperial ? 'mph' : 'km/h';
+                const displayDistance = isImperial
+                  ? stats.distance * 0.621371
+                  : stats.distance;
+                const displayElevation = isImperial
+                  ? stats.elevation * 3.28084
+                  : stats.elevation;
+                const avgSpeedMPS =
                   stats.distance && stats.movingTime
-                    ? (stats.distance / (stats.movingTime / 3600)).toFixed(1)
-                    : null
-                }
-                unit="km/h"
-              />
+                    ? stats.distance / (stats.movingTime / 3600)
+                    : null;
+                const avgSpeedKPHR = (avgSpeedMPS ?? 0);
+                const displaySpeed = isImperial
+                  ? avgSpeedKPHR * 0.621371
+                  : avgSpeedKPHR;
+
+                return (
+                  <>
+                    <DashboardCard
+                      title="Distance"
+                      value={displayDistance.toFixed(1)}
+                      unit={distanceUnit}
+                      subtitle={`${stats.activityCount} activities`}
+                    />
+                    <DashboardCard
+                      title="Elevation"
+                      value={displayElevation.toFixed(0)}
+                      unit={elevationUnit}
+                    />
+                    <DashboardCard
+                      title="Training Load"
+                      value={stats.load}
+                      unit="tss"
+                    />
+                    <DashboardCard
+                      title="Avg Speed"
+                      value={avgSpeedMPS ? displaySpeed.toFixed(1) : null}
+                      unit={speedUnit}
+                    />
+                  </>
+                );
+              })()}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
@@ -229,30 +285,48 @@ export default function Dashboard() {
         <section className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
           <div className="text-center p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
             <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              {data.day.distance}
+              {isImperial
+                ? (data.day.distance * 0.621371).toFixed(1)
+                : data.day.distance.toFixed(1)}
             </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">Today (km)</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">
+              Today ({distanceUnit})
+            </div>
           </div>
           <div className="text-center p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
             <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              {data.week.distance}
+              {isImperial
+                ? (data.week.distance * 0.621371).toFixed(1)
+                : data.week.distance.toFixed(1)}
             </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">This Week (km)</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">
+              This Week ({distanceUnit})
+            </div>
           </div>
           <div className="text-center p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
             <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              {data.month.distance}
+              {isImperial
+                ? (data.month.distance * 0.621371).toFixed(1)
+                : data.month.distance.toFixed(1)}
             </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">This Month (km)</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">
+              This Month ({distanceUnit})
+            </div>
           </div>
           <div className="text-center p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
             <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              {data.year.distance}
+              {isImperial
+                ? (data.year.distance * 0.621371).toFixed(1)
+                : data.year.distance.toFixed(1)}
             </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">YTD (km)</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">
+              YTD ({distanceUnit})
+            </div>
           </div>
         </section>
       </div>
+
+      <SettingsDialog isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }
