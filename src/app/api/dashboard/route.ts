@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { client } from '@/lib/intervals';
+import { createClient } from '@/lib/intervals';
 import type { Activity } from 'intervals-icu';
 
 function getDateRange(period: string): { oldest: string; newest: string } {
@@ -39,9 +39,10 @@ function calculateZoneTime(activity: Activity): number[] {
 }
 
 async function getStatsForPeriod(period: string) {
+  const client = createClient();
   const { oldest, newest } = getDateRange(period);
   
-  const [activities, wellness] = await Promise.all([
+  const [activitiesResult, wellnessResult] = await Promise.all([
     client.activities.listActivities({
       oldest,
       newest,
@@ -49,6 +50,9 @@ async function getStatsForPeriod(period: string) {
     }),
     client.wellness.listWellness({ oldest, newest }),
   ]);
+
+  const activities = activitiesResult ?? [];
+  const wellness = wellnessResult ?? [];
 
   const totalDistance = activities.reduce(
     (sum, a) => sum + (a.icu_distance || a.distance || 0),
@@ -101,6 +105,7 @@ async function getStatsForPeriod(period: string) {
 
 export async function GET() {
   try {
+    const client = createClient();
     const [dayStats, weekStats, monthStats, yearStats] = await Promise.all([
       getStatsForPeriod('day'),
       getStatsForPeriod('week'),
@@ -109,13 +114,13 @@ export async function GET() {
     ]);
 
     const { newest } = getDateRange('day');
-    const recentActivity = await client.activities.listActivities({
+    const recentActivityResult = await client.activities.listActivities({
       oldest: '2020-01-01',
       newest,
       limit: 1,
     });
 
-    const latestActivity = recentActivity[0];
+    const latestActivity = recentActivityResult?.[0] ?? null;
 
     return NextResponse.json({
       day: dayStats,
@@ -136,7 +141,7 @@ export async function GET() {
   } catch (error) {
     console.error('Error fetching dashboard data:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch dashboard data' },
+      { error: error instanceof Error ? error.message : 'Failed to fetch dashboard data' },
       { status: 500 }
     );
   }
