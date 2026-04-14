@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { client } from '@/lib/intervals';
-import type { Activity, Wellness } from 'intervals-icu';
+import type { Activity } from 'intervals-icu';
 
 function getDateRange(period: string): { oldest: string; newest: string } {
   const now = new Date();
@@ -30,46 +30,25 @@ function getDateRange(period: string): { oldest: string; newest: string } {
   }
 }
 
-function calculateZoneTime(
-  activity: Activity,
-  sportSettings: { ftp?: number; power_zones?: number[] }
-): number[] {
-  const zones = sportSettings.power_zones || [0, 150, 250, 350, 450, 550];
-  const avgWatts = activity.icu_weighted_avg_watts || 0;
-  const movingTime = activity.moving_time || 0;
-  
-  const zoneTime = zones.slice(1).map((threshold, i) => {
-    const prevThreshold = i === 0 ? 0 : zones[i];
-    if (avgWatts >= threshold) return movingTime;
-    if (avgWatts > prevThreshold) {
-      return Math.round((movingTime * (avgWatts - prevThreshold)) / (threshold - prevThreshold));
-    }
-    return 0;
-  });
-
-  if (avgWatts > zones[zones.length - 1]) {
-    zoneTime[zoneTime.length - 1] = movingTime;
+function calculateZoneTime(activity: Activity): number[] {
+  const zoneTimes = activity.icu_zone_times;
+  if (zoneTimes && zoneTimes.length > 0) {
+    return zoneTimes.slice(0, 5).map(z => z.secs || 0);
   }
-
-  return zoneTime;
+  return [0, 0, 0, 0, 0];
 }
 
 async function getStatsForPeriod(period: string) {
   const { oldest, newest } = getDateRange(period);
   
-  const [activities, wellness, sportSettings] = await Promise.all([
+  const [activities, wellness] = await Promise.all([
     client.activities.listActivities({
       oldest,
       newest,
       limit: 100,
     }),
     client.wellness.listWellness({ oldest, newest }),
-    client.sportSettings.list(),
   ]);
-
-  const cyclingSettings = sportSettings.find((s) => 
-    s.types?.includes('Ride') || s.types?.includes('GravelRide')
-  );
 
   const totalDistance = activities.reduce(
     (sum, a) => sum + (a.icu_distance || a.distance || 0),
@@ -92,8 +71,14 @@ async function getStatsForPeriod(period: string) {
   
   const zoneTime = activities.reduce(
     (acc, a) => {
-      const zones = calculateZoneTime(a, cyclingSettings || {});
-      return acc.map((t, i) => t + (zones[i] || 0));
+      const zones = calculateZoneTime(a);
+      return [
+        acc[0] + (zones[0] || 0),
+        acc[1] + (zones[1] || 0),
+        acc[2] + (zones[2] || 0),
+        acc[3] + (zones[3] || 0),
+        acc[4] + (zones[4] || 0),
+      ];
     },
     [0, 0, 0, 0, 0]
   );

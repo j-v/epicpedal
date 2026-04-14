@@ -117,94 +117,97 @@ export default function Dashboard() {
             <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
               Most Recent Ride
             </h2>
-            <a
-              href={`https://intervals.icu/activities/${data.latestActivity.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block bg-gradient-to-r from-orange-500 to-red-500 rounded-xl p-6 text-white hover:opacity-90 transition-opacity"
-            >
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div>
-                  <h3 className="text-xl font-bold mb-1">
-                    {data.latestActivity.name}
-                  </h3>
-                  <p className="text-white/80">
-                    {formatDate(data.latestActivity.date)} • {data.latestActivity.type}
-                  </p>
+              <a
+                href={`https://intervals.icu/activities/${data.latestActivity.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block bg-gradient-to-r from-orange-500 to-red-500 rounded-xl p-6 text-white hover:opacity-90 transition-opacity"
+              >
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                  <div>
+                    <h3 className="text-xl font-bold mb-1">
+                      {data.latestActivity.name}
+                    </h3>
+                    <p className="text-white/80">
+                      {formatDate(data.latestActivity.date)} • {data.latestActivity.type}
+                    </p>
+                  </div>
+                  <div className="flex gap-6">
+                    <div>
+                      <div className="text-2xl font-bold">
+                        {formatDistance(data.latestActivity.distance)} km
+                      </div>
+                      <div className="text-sm text-white/80">Distance</div>
+                    </div>
+                    <div>
+                      <div className="text-2xl font-bold">
+                        {formatDuration(data.latestActivity.movingTime)}
+                      </div>
+                      <div className="text-sm text-white/80">Duration</div>
+                    </div>
+                    <div>
+                      <div className="text-2xl font-bold">
+                        {Math.round(data.latestActivity.elevation)} m
+                      </div>
+                      <div className="text-sm text-white/80">Elevation</div>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex gap-6">
-                  <div>
-                    <div className="text-2xl font-bold">
-                      {formatDistance(data.latestActivity.distance)} km
-                    </div>
-                    <div className="text-sm text-white/80">Distance</div>
-                  </div>
-                  <div>
-                    <div className="text-2xl font-bold">
-                      {formatDuration(data.latestActivity.movingTime)}
-                    </div>
-                    <div className="text-sm text-white/80">Duration</div>
-                  </div>
-                  <div>
-                    <div className="text-2xl font-bold">
-                      {Math.round(data.latestActivity.elevation)} m
-                    </div>
-                    <div className="text-sm text-white/80">Elevation</div>
-                  </div>
-                </div>
-              </div>
-            </a>
-          </section>
-        )}
+              </a>
+            </section>
+          )}
 
-        <section className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
-              Training Stats
-            </h2>
-            <TimePeriodTabs
-              activePeriod={activePeriod}
-              onPeriodChange={setActivePeriod}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <DashboardCard
-              title="Distance"
-              value={stats.distance}
-              unit="km"
-              subtitle={`${stats.activityCount} activities`}
-            />
-            <DashboardCard
-              title="Elevation"
-              value={stats.elevation}
-              unit="m"
-            />
-            <DashboardCard
-              title="Training Load"
-              value={stats.load}
-              unit="tss"
-            />
-            <DashboardCard
-              title="Avg Speed"
-              value={
-                stats.distance && stats.movingTime
-                  ? (stats.distance / (stats.movingTime / 3600)).toFixed(1)
-                  : null
-              }
-              unit="km/h"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <section className="mb-8">
             <TrainingLoadCard
               ctl={stats.ctl}
               atl={stats.atl}
               tsb={stats.tsb}
             />
-            <ZoneChart zoneTime={stats.zoneTime} />
-          </div>
-        </section>
+          </section>
+
+          <section className="mb-8">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
+                Training Stats
+              </h2>
+              <TimePeriodTabs
+                activePeriod={activePeriod}
+                onPeriodChange={setActivePeriod}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+              <DashboardCard
+                title="Distance"
+                value={stats.distance}
+                unit="km"
+                subtitle={`${stats.activityCount} activities`}
+              />
+              <DashboardCard
+                title="Elevation"
+                value={stats.elevation}
+                unit="m"
+              />
+              <DashboardCard
+                title="Training Load"
+                value={stats.load}
+                unit="tss"
+              />
+              <DashboardCard
+                title="Avg Speed"
+                value={
+                  stats.distance && stats.movingTime
+                    ? (stats.distance / (stats.movingTime / 3600)).toFixed(1)
+                    : null
+                }
+                unit="km/h"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
+              <ZoneChart zoneTime={stats.zoneTime} />
+            </div>
+          </section>
 
         <section className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
           <div className="text-center p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">

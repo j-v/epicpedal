@@ -128,13 +128,6 @@ interface ZoneChartProps {
 export function ZoneChart({ zoneTime }: ZoneChartProps) {
   const totalSeconds = zoneTime.reduce((sum, t) => sum + t, 0);
   const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
-  const colors = [
-    'bg-slate-400',
-    'bg-green-500',
-    'bg-yellow-500',
-    'bg-orange-500',
-    'bg-red-500',
-  ];
 
   const formatTime = (seconds: number) => {
     const hours = Math.floor(seconds / 3600);
@@ -148,15 +141,17 @@ export function ZoneChart({ zoneTime }: ZoneChartProps) {
       <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-4">
         Time in Zones
       </h3>
-      <div className="flex items-end gap-2 h-32">
+      <div className="flex items-end gap-2 h-32" style={{ minHeight: '128px' }}>
         {zoneTime.map((time, i) => {
           const percentage = totalSeconds > 0 ? (time / totalSeconds) * 100 : 0;
           return (
-            <div key={i} className="flex-1 flex flex-col items-center gap-1">
+            <div key={i} className="flex-1 flex flex-col justify-end items-center gap-1" style={{ height: '100%' }}>
+              <div className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                {formatTime(time)}
+              </div>
               <div
-                className={`w-full rounded-t ${colors[i]} transition-all`}
-                style={{ height: `${Math.max(percentage, 2)}%` }}
-                title={`${zones[i]}: ${formatTime(time)}`}
+                className="w-full rounded-t transition-all"
+                style={{ height: `${Math.max(percentage, 2)}%`, minHeight: '2px', backgroundColor: ['#64748b', '#22c55e', '#eab308', '#f97316', '#ef4444'][i] }}
               />
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {zones[i]}
