@@ -131,7 +131,7 @@ export async function GET() {
         id: latestActivity.id,
         name: latestActivity.name,
         date: latestActivity.start_date_local,
-        distance: latestActivity.icu_distance || latestActivity.distance,
+        distance: (latestActivity.icu_distance || latestActivity.distance) / 1000,
         movingTime: latestActivity.moving_time,
         elevation: latestActivity.total_elevation_gain,
         load: latestActivity.icu_training_load,
