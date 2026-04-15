@@ -13,15 +13,17 @@ function getDateRange(period: string): { oldest: string; newest: string } {
     case 'day':
       return { oldest: today, newest: today };
     case 'week':
-      const weekAgo = new Date(now);
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      const weekAgoStr = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, '0')}-${String(weekAgo.getDate()).padStart(2, '0')}`;
-      return { oldest: weekAgoStr, newest: today };
+      const dayOfWeek = now.getDay();
+      const daysToMonday = (dayOfWeek + 6) % 7;
+      const monday = new Date(now);
+      monday.setDate(monday.getDate() - daysToMonday);
+      const mondayStr = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+      return { oldest: mondayStr, newest: today };
     case 'month':
-      const monthAgo = new Date(now);
-      monthAgo.setDate(monthAgo.getDate() - 30);
-      const monthAgoStr = `${monthAgo.getFullYear()}-${String(monthAgo.getMonth() + 1).padStart(2, '0')}-${String(monthAgo.getDate()).padStart(2, '0')}`;
-      return { oldest: monthAgoStr, newest: today };
+      const monthStart = new Date(now);
+      monthStart.setDate(1);
+      const monthStartStr = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, '0')}-${String(monthStart.getDate()).padStart(2, '0')}`;
+      return { oldest: monthStartStr, newest: today };
     case 'year':
       const yearStart = `${year}-01-01`;
       return { oldest: yearStart, newest: today };
@@ -131,7 +133,7 @@ export async function GET() {
         id: latestActivity.id,
         name: latestActivity.name,
         date: latestActivity.start_date_local,
-        distance: (latestActivity.icu_distance || latestActivity.distance) / 1000,
+        distance: (latestActivity.icu_distance ?? latestActivity.distance ?? 0) / 1000,
         movingTime: latestActivity.moving_time,
         elevation: latestActivity.total_elevation_gain,
         load: latestActivity.icu_training_load,

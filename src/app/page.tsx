@@ -231,11 +231,12 @@ export default function Dashboard() {
                     if (activePeriod === 'day') {
                       oldest = now;
                     } else if (activePeriod === 'week') {
+                      const dayOfWeek = now.getDay();
+                      const daysToMonday = (dayOfWeek + 6) % 7;
                       oldest = new Date(now);
-                      oldest.setDate(oldest.getDate() - 7);
+                      oldest.setDate(oldest.getDate() - daysToMonday);
                     } else if (activePeriod === 'month') {
-                      oldest = new Date(now);
-                      oldest.setDate(oldest.getDate() - 30);
+                      oldest = new Date(now.getFullYear(), now.getMonth(), 1);
                     } else {
                       oldest = new Date(now.getFullYear(), 0, 1);
                     }
