@@ -219,9 +219,30 @@ export default function Dashboard() {
 
           <section className="mb-8">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
-                Training Stats
-              </h2>
+              <div>
+                <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
+                  Training Stats
+                </h2>
+                <p className="text-sm text-slate-400 dark:text-slate-500">
+                  {(() => {
+                    const now = new Date();
+                    const formatDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                    let oldest: Date;
+                    if (activePeriod === 'day') {
+                      oldest = now;
+                    } else if (activePeriod === 'week') {
+                      oldest = new Date(now);
+                      oldest.setDate(oldest.getDate() - 7);
+                    } else if (activePeriod === 'month') {
+                      oldest = new Date(now);
+                      oldest.setDate(oldest.getDate() - 30);
+                    } else {
+                      oldest = new Date(now.getFullYear(), 0, 1);
+                    }
+                    return `${formatDate(oldest)} - ${formatDate(now)}`;
+                  })()}
+                </p>
+              </div>
               <TimePeriodTabs
                 activePeriod={activePeriod}
                 onPeriodChange={setActivePeriod}
@@ -281,50 +302,7 @@ export default function Dashboard() {
               <ZoneChart zoneTime={stats.zoneTime} />
             </div>
           </section>
-
-        <section className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
-          <div className="text-center p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-            <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              {isImperial
-                ? (data.day.distance * 0.621371).toFixed(1)
-                : data.day.distance.toFixed(1)}
-            </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">
-              Today ({distanceUnit})
-            </div>
-          </div>
-          <div className="text-center p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-            <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              {isImperial
-                ? (data.week.distance * 0.621371).toFixed(1)
-                : data.week.distance.toFixed(1)}
-            </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">
-              This Week ({distanceUnit})
-            </div>
-          </div>
-          <div className="text-center p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-            <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              {isImperial
-                ? (data.month.distance * 0.621371).toFixed(1)
-                : data.month.distance.toFixed(1)}
-            </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">
-              This Month ({distanceUnit})
-            </div>
-          </div>
-          <div className="text-center p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-            <div className="text-2xl font-bold text-slate-900 dark:text-white">
-              {isImperial
-                ? (data.year.distance * 0.621371).toFixed(1)
-                : data.year.distance.toFixed(1)}
-            </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">
-              YTD ({distanceUnit})
-            </div>
-          </div>
-        </section>
-      </div>
+        </div>
 
       <SettingsDialog isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
