@@ -71,23 +71,22 @@ interface TrainingLoadCardProps {
 }
 
 export function TrainingLoadCard({ ctl, atl, tsb }: TrainingLoadCardProps) {
-  const getTsgColor = (tsb: number | null) => {
-    if (tsb === null) return 'text-slate-500';
-    if (tsb > 25) return 'text-blue-600 dark:text-blue-400';
-    if (tsb > 15) return 'text-green-600 dark:text-green-400';
-    if (tsb > 5) return 'text-yellow-600 dark:text-yellow-400';
-    if (tsb > -5) return 'text-orange-600 dark:text-orange-400';
-    return 'text-red-600 dark:text-red-400';
-  };
-
   const getTsgLabel = (tsb: number | null) => {
     if (tsb === null) return '—';
-    if (tsb > 25) return 'Fresh';
-    if (tsb > 15) return 'Optimal';
-    if (tsb > 5) return 'Good';
-    if (tsb > -5) return 'Neutral';
-    if (tsb > -15) return 'Tired';
-    return 'Exhausted';
+    if (tsb > 20) return 'Transition'; // Updated
+    if (tsb > 5) return 'Fresh'; // Updated
+    if (tsb > -10) return 'Neutral'; // Updated (Grey zone)
+    if (tsb > -30) return 'Optimal'; // Updated
+    return 'High Risk'; // Updated
+  };
+
+  const getTsgColor = (tsb: number | null) => {
+    if (tsb === null) return 'text-slate-500';
+    if (tsb > 20) return 'text-yellow-600 dark:text-yellow-400';
+    if (tsb > 5) return 'text-blue-600 dark:text-blue-400';
+    if (tsb > -10) return 'text-orange-600 dark:text-orange-400'; 
+    if (tsb > -30) return 'text-green-600 dark:text-green-400';
+    return 'text-red-600 dark:text-red-400';
   };
 
   return (
