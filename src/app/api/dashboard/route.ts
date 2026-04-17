@@ -59,18 +59,14 @@ async function getStatsForPeriod(period: string) {
   const client = createClient();
   const { oldest, newest } = getDateRange(period);
   
-  const [activitiesResult, wellnessResult] = await Promise.all([
-    client.activities.listActivities({
-      oldest,
-      newest,
-      limit: 100,
-      fields: ['icu_zone_times', 'icu_hr_zone_times', 'icu_distance', 'distance', 'total_elevation_gain', 'icu_training_load', 'moving_time', 'type'],
-    }),
-    client.wellness.listWellness({ oldest, newest }),
-  ]);
+  const activitiesResult = await client.activities.listActivities({
+    oldest,
+    newest,
+    limit: 100,
+    fields: ['icu_zone_times', 'icu_hr_zone_times', 'icu_distance', 'distance', 'total_elevation_gain', 'icu_training_load', 'moving_time', 'type'],
+  });
 
   const activities = (activitiesResult ?? []).filter(isRide);
-  const wellness = wellnessResult ?? [];
 
   const totalDistance = activities.reduce(
     (sum, a) => sum + (a.icu_distance || a.distance || 0),
@@ -88,8 +84,6 @@ async function getStatsForPeriod(period: string) {
     (sum, a) => sum + (a.moving_time || 0),
     0
   );
-
-  const latestWellness = wellness[wellness.length - 1];
   
   const zoneTime = activities.reduce(
     (acc, a) => {
@@ -125,11 +119,6 @@ async function getStatsForPeriod(period: string) {
     elevation: Math.round(totalElevation),
     load: Math.round(totalLoad),
     movingTime: Math.round(totalMovingTime),
-    ctl: latestWellness?.ctl ? Math.round(latestWellness.ctl * 10) / 10 : null,
-    atl: latestWellness?.atl ? Math.round(latestWellness.atl * 10) / 10 : null,
-    tsb: latestWellness?.ctl && latestWellness?.atl 
-      ? Math.round((latestWellness.ctl - latestWellness.atl) * 10) / 10 
-      : null,
     zoneTime,
     hrZoneTime,
     activityCount: activities.length,
@@ -139,14 +128,30 @@ async function getStatsForPeriod(period: string) {
 export async function GET() {
   try {
     const client = createClient();
-    const [dayStats, weekStats, monthStats, yearStats] = await Promise.all([
+    const { newest } = getDateRange('day');
+    
+    const [allWellness, dayStats, weekStats, monthStats, yearStats] = await Promise.all([
+      client.wellness.listWellness({ oldest: '2020-01-01', newest }),
       getStatsForPeriod('day'),
       getStatsForPeriod('week'),
       getStatsForPeriod('month'),
       getStatsForPeriod('year'),
     ]);
+    
+    const latestWellness = allWellness 
+      ? allWellness.reduce((latest, entry) => 
+          (!latest || new Date(entry.updated) > new Date(latest.updated) ? entry : latest), null as any)
+      : null;
+    console.log('wellness latest entry:', latestWellness ? { id: latestWellness.id, ctl: latestWellness.ctl, atl: latestWellness.atl, updated: latestWellness.updated } : 'none');
+    
+    const currentStats = {
+      ctl: latestWellness?.ctl ? Math.round(latestWellness.ctl * 10) / 10 : null,
+      atl: latestWellness?.atl ? Math.round(latestWellness.atl * 10) / 10 : null,
+      tsb: (latestWellness?.ctl && latestWellness?.atl) 
+        ? Math.round((latestWellness.ctl - latestWellness.atl) * 10) / 10 
+        : null,
+    };
 
-    const { newest } = getDateRange('day');
     const recentActivityResult = await client.activities.listActivities({
       oldest: '2020-01-01',
       newest,
@@ -156,10 +161,10 @@ export async function GET() {
     const latestActivity = recentActivityResult?.find(isRide) ?? null;
 
     return NextResponse.json({
-      day: dayStats,
-      week: weekStats,
-      month: monthStats,
-      year: yearStats,
+      day: { ...dayStats, ...currentStats },
+      week: { ...weekStats, ...currentStats },
+      month: { ...monthStats, ...currentStats },
+      year: { ...yearStats, ...currentStats },
       latestActivity: latestActivity ? {
         id: latestActivity.id,
         name: latestActivity.name,
