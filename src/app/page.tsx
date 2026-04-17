@@ -24,6 +24,7 @@ interface PeriodStats {
   atl: number | null;
   tsb: number | null;
   zoneTime: number[];
+  hrZoneTime: number[];
   activityCount: number;
 }
 
@@ -146,7 +147,7 @@ export default function Dashboard() {
         <header className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">
-              Bike Dashboard
+              Cyclepoop
             </h1>
             <p className="text-slate-500 dark:text-slate-400">
               Your training stats from intervals.icu
@@ -294,13 +295,18 @@ export default function Dashboard() {
                       value={avgSpeedMPS ? displaySpeed.toFixed(1) : null}
                       unit={speedUnit}
                     />
+                    <DashboardCard
+                      title="Total riding time"
+                      value={formatDuration(stats.movingTime)}
+                    />
                   </>
                 );
               })()}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
-              <ZoneChart zoneTime={stats.zoneTime} />
+              <ZoneChart zoneTime={stats.zoneTime} title="Power Zones" />
+              <ZoneChart zoneTime={stats.hrZoneTime} title="Heart Rate Zones" />
             </div>
           </section>
         </div>

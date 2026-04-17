@@ -123,9 +123,10 @@ export function TrainingLoadCard({ ctl, atl, tsb }: TrainingLoadCardProps) {
 
 interface ZoneChartProps {
   zoneTime: number[];
+  title?: string;
 }
 
-export function ZoneChart({ zoneTime }: ZoneChartProps) {
+export function ZoneChart({ zoneTime, title = 'Time in Zones' }: ZoneChartProps) {
   const totalSeconds = zoneTime.reduce((sum, t) => sum + t, 0);
   const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
 
@@ -139,7 +140,7 @@ export function ZoneChart({ zoneTime }: ZoneChartProps) {
   return (
     <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
       <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-4">
-        Time in Zones
+        {title}
       </h3>
       <div className="flex items-end gap-2 h-32" style={{ minHeight: '128px' }}>
         {zoneTime.map((time, i) => {

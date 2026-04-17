@@ -8,10 +8,12 @@ function getDateRange(period: string): { oldest: string; newest: string } {
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
   const today = `${year}-${month}-${day}`;
+  const tomorrow = new Date(now.getTime() + 86400000);
+  const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
 
   switch (period) {
     case 'day':
-      return { oldest: today, newest: today };
+      return { oldest: today, newest: tomorrowStr };
     case 'week':
       const dayOfWeek = now.getDay();
       const daysToMonday = (dayOfWeek + 6) % 7;
@@ -32,10 +34,23 @@ function getDateRange(period: string): { oldest: string; newest: string } {
   }
 }
 
+function isRide(activity: Activity): boolean {
+  const rideTypes = ['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide'];
+  return rideTypes.includes(activity.type || '');
+}
+
 function calculateZoneTime(activity: Activity): number[] {
   const zoneTimes = activity.icu_zone_times;
   if (zoneTimes && zoneTimes.length > 0) {
     return zoneTimes.slice(0, 5).map(z => z.secs || 0);
+  }
+  return [0, 0, 0, 0, 0];
+}
+
+function calculateHRZoneTime(activity: Activity): number[] {
+  const zoneTimes = activity.icu_hr_zone_times;
+  if (zoneTimes && zoneTimes.length > 0) {
+    return zoneTimes.slice(0, 5);
   }
   return [0, 0, 0, 0, 0];
 }
@@ -49,11 +64,12 @@ async function getStatsForPeriod(period: string) {
       oldest,
       newest,
       limit: 100,
+      fields: ['icu_zone_times', 'icu_hr_zone_times', 'icu_distance', 'distance', 'total_elevation_gain', 'icu_training_load', 'moving_time', 'type'],
     }),
     client.wellness.listWellness({ oldest, newest }),
   ]);
 
-  const activities = activitiesResult ?? [];
+  const activities = (activitiesResult ?? []).filter(isRide);
   const wellness = wellnessResult ?? [];
 
   const totalDistance = activities.reduce(
@@ -89,6 +105,20 @@ async function getStatsForPeriod(period: string) {
     [0, 0, 0, 0, 0]
   );
 
+  const hrZoneTime = activities.reduce(
+    (acc, a) => {
+      const zones = calculateHRZoneTime(a);
+      return [
+        acc[0] + (zones[0] || 0),
+        acc[1] + (zones[1] || 0),
+        acc[2] + (zones[2] || 0),
+        acc[3] + (zones[3] || 0),
+        acc[4] + (zones[4] || 0),
+      ];
+    },
+    [0, 0, 0, 0, 0]
+  );
+
   return {
     period,
     distance: Math.round(totalDistance / 1000 * 10) / 10,
@@ -101,6 +131,7 @@ async function getStatsForPeriod(period: string) {
       ? Math.round((latestWellness.ctl - latestWellness.atl) * 10) / 10 
       : null,
     zoneTime,
+    hrZoneTime,
     activityCount: activities.length,
   };
 }
@@ -122,7 +153,7 @@ export async function GET() {
       limit: 1,
     });
 
-    const latestActivity = recentActivityResult?.[0] ?? null;
+    const latestActivity = recentActivityResult?.find(isRide) ?? null;
 
     return NextResponse.json({
       day: dayStats,

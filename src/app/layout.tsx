@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Bike Dashboard",
+  title: "Cyclepoop",
   description: "Your cycling training stats from intervals.icu",
 };
 
