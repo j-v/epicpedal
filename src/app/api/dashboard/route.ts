@@ -140,7 +140,7 @@ export async function GET() {
     
     const latestWellness = allWellness 
       ? allWellness.reduce((latest, entry) => 
-          (!latest || new Date(entry.updated) > new Date(latest.updated) ? entry : latest), null as any)
+          (!latest || new Date(entry.updated || 0) > new Date(latest.updated || 0) ? entry : latest), null as any)
       : null;
     console.log('wellness latest entry:', latestWellness ? { id: latestWellness.id, ctl: latestWellness.ctl, atl: latestWellness.atl, updated: latestWellness.updated } : 'none');
     
