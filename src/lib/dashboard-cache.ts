@@ -26,9 +26,9 @@ async function get<T extends ActivitiesCache | WellnessCache>(key: string): Prom
   return (memoryCache.get(key) as T) ?? null;
 }
 
-async function set(key: string, value: ActivitiesCache | WellnessCache, opts?: { ex?: number }): Promise<void> {
+async function set(key: string, value: ActivitiesCache | WellnessCache, opts?: { ex: number }): Promise<void> {
   if (useKV) {
-    await kv.set(key, value, opts);
+    await kv.set(key, value, opts?.ex ? { ex: opts.ex } : undefined);
   } else {
     memoryCache.set(key, value);
   }
