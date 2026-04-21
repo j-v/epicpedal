@@ -91,7 +91,6 @@ export async function GET(request: Request) {
 
       activities = fetchedActivities;
       wellnessData = fetchedWellness;
-      activitiesFetchedAt = now;
 
       const latestRide = getLatestRideActivity(activities);
       await setCachedActivities({
