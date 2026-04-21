@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@vercel/kv": "^3.0.0",
     "intervals-icu": "^2.2.1",
     "next": "16.2.3",
     "react": "19.2.4",

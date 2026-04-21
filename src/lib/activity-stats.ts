@@ -1,0 +1,146 @@
+import type { Activity } from 'intervals-icu';
+
+export interface PeriodStats {
+  period: string;
+  distance: number;
+  elevation: number;
+  load: number;
+  movingTime: number;
+  activityCount: number;
+  zoneTime: number[];
+  hrZoneTime: number[];
+}
+
+const RIDE_TYPES = ['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide'];
+
+export function isRide(activity: Activity): boolean {
+  return RIDE_TYPES.includes(activity.type || '');
+}
+
+export function calculateZoneTime(activity: Activity): number[] {
+  const zoneTimes = activity.icu_zone_times;
+  if (zoneTimes && zoneTimes.length > 0) {
+    return zoneTimes.slice(0, 5).map(z => z.secs || 0);
+  }
+  return [0, 0, 0, 0, 0];
+}
+
+export function calculateHRZoneTime(activity: Activity): number[] {
+  const zoneTimes = activity.icu_hr_zone_times;
+  if (zoneTimes && zoneTimes.length > 0) {
+    return zoneTimes.slice(0, 5);
+  }
+  return [0, 0, 0, 0, 0];
+}
+
+export function getDateRange(period: string): { oldest: string; newest: string } {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const today = `${year}-${month}-${day}`;
+  const tomorrow = new Date(now.getTime() + 86400000);
+  const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+
+  switch (period) {
+    case 'day':
+      return { oldest: today, newest: today };
+    case 'week':
+      const dayOfWeek = now.getDay();
+      const daysToMonday = (dayOfWeek + 6) % 7;
+      const monday = new Date(now);
+      monday.setDate(monday.getDate() - daysToMonday);
+      const mondayStr = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+      return { oldest: mondayStr, newest: today };
+    case 'month':
+      const monthStart = new Date(now);
+      monthStart.setDate(1);
+      const monthStartStr = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, '0')}-${String(monthStart.getDate()).padStart(2, '0')}`;
+      return { oldest: monthStartStr, newest: today };
+    case 'year':
+      const yearStart = `${year}-01-01`;
+      return { oldest: yearStart, newest: today };
+    default:
+      return { oldest: today, newest: today };
+  }
+}
+
+export function computeStatsForPeriod(
+  activities: Activity[],
+  period: string
+): PeriodStats {
+  const { oldest, newest } = getDateRange(period);
+
+  const filteredActivities = activities.filter(activity => {
+    const date = activity.start_date_local?.slice(0, 10);
+    return date && date >= oldest && date <= newest;
+  }).filter(isRide);
+
+  const totalDistance = filteredActivities.reduce(
+    (sum, a) => sum + (a.icu_distance || a.distance || 0),
+    0
+  );
+  const totalElevation = filteredActivities.reduce(
+    (sum, a) => sum + (a.total_elevation_gain || 0),
+    0
+  );
+  const totalLoad = filteredActivities.reduce(
+    (sum, a) => sum + (a.icu_training_load || 0),
+    0
+  );
+  const totalMovingTime = filteredActivities.reduce(
+    (sum, a) => sum + (a.moving_time || 0),
+    0
+  );
+
+  const zoneTime = filteredActivities.reduce(
+    (acc, a) => {
+      const zones = calculateZoneTime(a);
+      return [
+        acc[0] + (zones[0] || 0),
+        acc[1] + (zones[1] || 0),
+        acc[2] + (zones[2] || 0),
+        acc[3] + (zones[3] || 0),
+        acc[4] + (zones[4] || 0),
+      ];
+    },
+    [0, 0, 0, 0, 0]
+  );
+
+  const hrZoneTime = filteredActivities.reduce(
+    (acc, a) => {
+      const zones = calculateHRZoneTime(a);
+      return [
+        acc[0] + (zones[0] || 0),
+        acc[1] + (zones[1] || 0),
+        acc[2] + (zones[2] || 0),
+        acc[3] + (zones[3] || 0),
+        acc[4] + (zones[4] || 0),
+      ];
+    },
+    [0, 0, 0, 0, 0]
+  );
+
+  return {
+    period,
+    distance: Math.round(totalDistance / 1000 * 10) / 10,
+    elevation: Math.round(totalElevation),
+    load: Math.round(totalLoad),
+    movingTime: Math.round(totalMovingTime),
+    activityCount: filteredActivities.length,
+    zoneTime,
+    hrZoneTime,
+  };
+}
+
+export function getLatestRideActivity(activities: Activity[]): Activity | null {
+  const rides = activities.filter(isRide);
+  if (rides.length === 0) return null;
+  
+  return rides.reduce((latest, activity) => {
+    if (!latest) return activity;
+    if (!latest.start_date_local) return activity;
+    if (!activity.start_date_local) return latest;
+    return activity.start_date_local > latest.start_date_local ? activity : latest;
+  }, null as Activity | null);
+}

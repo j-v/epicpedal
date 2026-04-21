@@ -84,6 +84,8 @@ export default function Dashboard() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { unitSystem } = useSettings();
 
+  const [refreshing, setRefreshing] = useState(false);
+
   useEffect(() => {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000);
@@ -93,7 +95,6 @@ export default function Dashboard() {
         setLoading(true);
         const res = await fetch('/api/dashboard', {
           signal: controller.signal,
-          cache: 'no-store',
         });
         clearTimeout(timeoutId);
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch data`);
@@ -118,6 +119,21 @@ export default function Dashboard() {
       controller.abort();
     };
   }, []);
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      const res = await fetch('/api/dashboard?refresh=true');
+      if (res.ok) {
+        const json = await res.json();
+        setData(json);
+        setError(null);
+      }
+    } catch {
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -153,6 +169,16 @@ export default function Dashboard() {
               Your training stats from intervals.icu
             </p>
           </div>
+          <button
+            onClick={handleRefresh}
+            disabled={loading || refreshing}
+            className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors disabled:opacity-50"
+            aria-label="Refresh"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className={`h-6 w-6 ${refreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
           <button
             onClick={() => setSettingsOpen(true)}
             className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
