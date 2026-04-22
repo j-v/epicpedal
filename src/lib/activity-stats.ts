@@ -144,3 +144,4 @@ export function getLatestRideActivity(activities: Activity[]): Activity | null {
     return activity.start_date_local > latest.start_date_local ? activity : latest;
   }, null as Activity | null);
 }
+

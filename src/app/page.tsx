@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { TimePeriodTabs } from '@/components/TimePeriodTabs';
 import { DashboardCard, TrainingLoadCard, ZoneChart } from '@/components/DashboardCard';
+import { TrendsSection } from '@/components/TrendsSection';
 import { useSettings } from '@/components/SettingsContext';
 import { SettingsDialog } from '@/components/SettingsDialog';
 
@@ -337,6 +338,8 @@ export default function Dashboard() {
               <ZoneChart zoneTime={stats.hrZoneTime} title="Heart Rate Zones" />
             </div>
           </section>
+
+          <TrendsSection />
         </div>
 
       <SettingsDialog isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />

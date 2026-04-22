@@ -55,7 +55,7 @@ async function fetchYTDActivities(client: ReturnType<typeof createClient>) {
     oldest,
     newest,
     limit: 300,
-    fields: ['icu_zone_times', 'icu_hr_zone_times', 'icu_distance', 'distance', 'total_elevation_gain', 'icu_training_load', 'moving_time', 'type', 'start_date_local'],
+    fields: ['id', 'name', 'icu_zone_times', 'icu_hr_zone_times', 'icu_distance', 'distance', 'total_elevation_gain', 'icu_training_load', 'moving_time', 'type', 'start_date_local'],
   });
   return (activitiesResult ?? []).filter(isRide);
 }
@@ -160,15 +160,15 @@ export async function GET(request: Request) {
       week: { ...weekStats, ...wellnessData },
       month: { ...monthStats, ...wellnessData },
       year: { ...yearStats, ...wellnessData },
-      latestActivity: latestRide ? {
-        id: latestRide.id,
-        name: latestRide.name,
-        date: latestRide.start_date_local,
-        distance: (latestRide.icu_distance ?? latestRide.distance ?? 0) / 1000,
-        movingTime: latestRide.moving_time,
-        elevation: latestRide.total_elevation_gain,
-        load: latestRide.icu_training_load,
-        type: latestRide.type,
+      latestActivity: latestRide?.id ? {
+        id: latestRide.id ?? '',
+        name: latestRide.name ?? 'Unknown Activity',
+        date: latestRide.start_date_local ?? '',
+        distance: ((latestRide.icu_distance ?? latestRide.distance) ?? 0) / 1000,
+        movingTime: latestRide.moving_time ?? 0,
+        elevation: latestRide.total_elevation_gain ?? 0,
+        load: latestRide.icu_training_load ?? 0,
+        type: latestRide.type ?? '',
       } : null,
     };
 
