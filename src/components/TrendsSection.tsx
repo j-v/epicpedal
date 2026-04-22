@@ -34,6 +34,7 @@ export function TrendsSection() {
   const isImperial = unitSystem === 'imperial';
 
   useEffect(() => {
+    let mounted = true;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000);
 
@@ -43,17 +44,27 @@ export function TrendsSection() {
         clearTimeout(timeoutId);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
-        setData(json);
+        if (mounted) {
+          setData(json);
+        }
       } catch (err) {
         clearTimeout(timeoutId);
-        setError(err instanceof Error ? err.message : 'Failed to load trends');
+        if (mounted && err instanceof Error && err.name !== 'AbortError') {
+          setError(err instanceof Error ? err.message : 'Failed to load trends');
+        }
+        if (mounted) {
+          setLoading(false);
+        }
       } finally {
-        setLoading(false);
+        if (mounted) {
+          setLoading(false);
+        }
       }
     }
     fetchTrends();
 
     return () => {
+      mounted = false;
       clearTimeout(timeoutId);
       controller.abort();
     };
@@ -107,7 +118,7 @@ export function TrendsSection() {
       <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
         12-Month Trends
       </h2>
-      <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <TrendChart
           data={distanceData}
           dataKey="value"

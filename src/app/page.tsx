@@ -280,7 +280,7 @@ export default function Dashboard() {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
               {(() => {
                 const isImperial = unitSystem === 'imperial';
                 const distanceUnit = isImperial ? 'mi' : 'km';
@@ -333,7 +333,7 @@ export default function Dashboard() {
               })()}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <ZoneChart zoneTime={stats.zoneTime} title="Power Zones" />
               <ZoneChart zoneTime={stats.hrZoneTime} title="Heart Rate Zones" />
             </div>
