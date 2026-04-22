@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/intervals';
+import { filterRides, type RideFilter } from '@/lib/activity-stats';
 import type { Activity } from 'intervals-icu';
 
 const TRENDS_CACHE_KEY = 'dashboard:trends_12m';
@@ -51,15 +52,17 @@ function getMonthsBack(count: number): { monthStr: string; label: string; start:
   return months;
 }
 
-function computeMonthlyStats(activities: Activity[]): { month: string; label: string; distance: number; elevation: number; load: number; movingTime: number; activityCount: number }[] {
+function computeMonthlyStats(activities: Activity[], rideFilter: RideFilter): { month: string; label: string; distance: number; elevation: number; load: number; movingTime: number; activityCount: number }[] {
   const monthsList = getMonthsBack(12);
   const results: { month: string; label: string; distance: number; elevation: number; load: number; movingTime: number; activityCount: number }[] = [];
 
   for (const { monthStr, label, start, end } of monthsList) {
-    const filtered = activities.filter(a => {
+    const byDate = activities.filter(a => {
       const date = a.start_date_local?.slice(0, 10);
       return date && date >= start && date < end;
     }).filter(a => isRideType(a.type));
+
+    const filtered = filterRides(byDate, rideFilter);
 
     const distance = filtered.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0);
     const elevation = filtered.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
@@ -99,6 +102,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const forceRefresh = searchParams.get('refresh') === 'true';
+    const rideFilter = (searchParams.get('filter') as RideFilter) || 'all';
     const now = Date.now();
     const client = createClient();
 
@@ -117,7 +121,7 @@ export async function GET(request: Request) {
       await setTrendsCache({ activities, fetchedAt: now });
     }
 
-    const months = computeMonthlyStats(activities);
+    const months = computeMonthlyStats(activities, rideFilter);
 
     return NextResponse.json({ months }, {
       headers: {

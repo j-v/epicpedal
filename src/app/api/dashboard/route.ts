@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/intervals';
 import { getCachedActivities, setCachedActivities, getCachedWellness, setCachedWellness, invalidateCache } from '@/lib/dashboard-cache';
-import { computeStatsForPeriod, getLatestRideActivity, isRide, getDateRange } from '@/lib/activity-stats';
+import { computeStatsForPeriod, getLatestRideActivity, isRide, getDateRange, type RideFilter } from '@/lib/activity-stats';
 import type { Activity } from 'intervals-icu';
 
 const ACTIVITIES_FRESH_TTL = 5 * 60 * 1000;
@@ -64,6 +64,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const forceRefresh = searchParams.get('refresh') === 'true';
+    const rideFilter = (searchParams.get('filter') as RideFilter) || 'all';
 
     const now = Date.now();
     const client = createClient();
@@ -92,7 +93,7 @@ export async function GET(request: Request) {
       activities = fetchedActivities;
       wellnessData = fetchedWellness;
 
-      const latestRide = getLatestRideActivity(activities);
+      const latestRide = getLatestRideActivity(activities, rideFilter);
       await setCachedActivities({
         activities,
         latestActivityId: latestRide?.id ?? '',
@@ -132,7 +133,7 @@ export async function GET(request: Request) {
         });
       } else {
         activities = await fetchYTDActivities(client);
-        const newLatestRide = getLatestRideActivity(activities);
+        const newLatestRide = getLatestRideActivity(activities, rideFilter);
         await setCachedActivities({
           activities,
           latestActivityId: newLatestRide?.id ?? '',
@@ -149,11 +150,11 @@ export async function GET(request: Request) {
       }
     }
 
-    const dayStats = computeStatsForPeriod(activities, 'day');
-    const weekStats = computeStatsForPeriod(activities, 'week');
-    const monthStats = computeStatsForPeriod(activities, 'month');
-    const yearStats = computeStatsForPeriod(activities, 'year');
-    const latestRide = getLatestRideActivity(activities);
+    const dayStats = computeStatsForPeriod(activities, 'day', rideFilter);
+    const weekStats = computeStatsForPeriod(activities, 'week', rideFilter);
+    const monthStats = computeStatsForPeriod(activities, 'month', rideFilter);
+    const yearStats = computeStatsForPeriod(activities, 'year', rideFilter);
+    const latestRide = getLatestRideActivity(activities, rideFilter);
 
     const responseBody = {
       day: { ...dayStats, ...wellnessData },

@@ -14,9 +14,27 @@ export interface PeriodStats {
 }
 
 const RIDE_TYPES = ['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide'];
+const INDOOR_TYPES = ['VirtualRide'];
+const OUTDOOR_TYPES = ['Ride', 'GravelRide', 'MountainBikeRide', 'EBikeRide'];
 
 export function isRide(activity: Activity): boolean {
   return RIDE_TYPES.includes(activity.type || '');
+}
+
+export function isIndoorRide(activity: Activity): boolean {
+  return INDOOR_TYPES.includes(activity.type || '');
+}
+
+export function isOutdoorRide(activity: Activity): boolean {
+  return OUTDOOR_TYPES.includes(activity.type || '');
+}
+
+export type RideFilter = 'all' | 'indoor' | 'outdoor';
+
+export function filterRides(activities: Activity[], filter: RideFilter): Activity[] {
+  if (filter === 'indoor') return activities.filter(isIndoorRide);
+  if (filter === 'outdoor') return activities.filter(isOutdoorRide);
+  return activities;
 }
 
 export function calculateZoneTime(activity: Activity): number[] {
@@ -69,14 +87,17 @@ export function getDateRange(period: string): { oldest: string; newest: string }
 
 export function computeStatsForPeriod(
   activities: Activity[],
-  period: string
+  period: string,
+  rideFilter: RideFilter = 'all'
 ): PeriodStats {
   const { oldest, newest } = getDateRange(period);
 
-  const filteredActivities = activities.filter(activity => {
+  const byDate = activities.filter(activity => {
     const date = activity.start_date_local?.slice(0, 10);
     return date && date >= oldest && date <= newest;
   }).filter(isRide);
+
+  const filteredActivities = filterRides(byDate, rideFilter);
 
   const totalDistance = filteredActivities.reduce(
     (sum, a) => sum + (a.icu_distance || a.distance || 0),
@@ -152,8 +173,8 @@ export function computeStatsForPeriod(
   };
 }
 
-export function getLatestRideActivity(activities: Activity[]): Activity | null {
-  const rides = activities.filter(isRide);
+export function getLatestRideActivity(activities: Activity[], rideFilter: RideFilter = 'all'): Activity | null {
+  const rides = filterRides(activities.filter(isRide), rideFilter);
   if (rides.length === 0) return null;
   
   return rides.reduce((latest, activity) => {

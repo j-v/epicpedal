@@ -6,6 +6,7 @@ import { DashboardCard, TrainingLoadCard, ZoneChart } from '@/components/Dashboa
 import { TrendsSection } from '@/components/TrendsSection';
 import { useSettings } from '@/components/SettingsContext';
 import { SettingsDialog } from '@/components/SettingsDialog';
+import type { RideFilter } from '@/lib/activity-stats';
 
 interface DashboardData {
   day: PeriodStats;
@@ -85,7 +86,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { unitSystem } = useSettings();
+  const { unitSystem, rideFilter, setRideFilter } = useSettings();
 
   const [refreshing, setRefreshing] = useState(false);
 
@@ -96,7 +97,7 @@ export default function Dashboard() {
     async function fetchData() {
       try {
         setLoading(true);
-        const res = await fetch('/api/dashboard', {
+        const res = await fetch(`/api/dashboard?filter=${rideFilter}`, {
           signal: controller.signal,
         });
         clearTimeout(timeoutId);
@@ -121,12 +122,12 @@ export default function Dashboard() {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, []);
+  }, [rideFilter]);
 
   async function handleRefresh() {
     setRefreshing(true);
     try {
-      const res = await fetch('/api/dashboard?refresh=true');
+      const res = await fetch(`/api/dashboard?refresh=true&filter=${rideFilter}`);
       if (res.ok) {
         const json = await res.json();
         setData(json);
@@ -173,6 +174,21 @@ export default function Dashboard() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <div className="flex gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg mr-2">
+              {(['all', 'indoor', 'outdoor'] as RideFilter[]).map((filter) => (
+                <button
+                  key={filter}
+                  onClick={() => setRideFilter(filter)}
+                  className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                    rideFilter === filter
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {filter.charAt(0).toUpperCase() + filter.slice(1)}
+                </button>
+              ))}
+            </div>
             <button
               onClick={() => setSettingsOpen(true)}
               className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
@@ -351,7 +367,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <TrendsSection />
+          <TrendsSection filter={rideFilter} />
         </div>
 
       <SettingsDialog isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />

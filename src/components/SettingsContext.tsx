@@ -1,12 +1,15 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import type { RideFilter } from '@/lib/activity-stats';
 
 type UnitSystem = 'metric' | 'imperial';
 
 interface SettingsContextType {
   unitSystem: UnitSystem;
   setUnitSystem: (system: UnitSystem) => void;
+  rideFilter: RideFilter;
+  setRideFilter: (filter: RideFilter) => void;
 }
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
@@ -15,6 +18,7 @@ const STORAGE_KEY = 'bike-dashboard-settings';
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [unitSystem, setUnitSystemState] = useState<UnitSystem>('metric');
+  const [rideFilter, setRideFilterState] = useState<RideFilter>('all');
 
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -24,6 +28,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         if (parsed.unitSystem) {
           setUnitSystemState(parsed.unitSystem);
         }
+        if (parsed.rideFilter) {
+          setRideFilterState(parsed.rideFilter);
+        }
       } catch {
         // ignore parse errors
       }
@@ -32,11 +39,20 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const setUnitSystem = (system: UnitSystem) => {
     setUnitSystemState(system);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ unitSystem: system }));
+    const stored = localStorage.getItem(STORAGE_KEY);
+    const current = stored ? JSON.parse(stored) : {};
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, unitSystem: system }));
+  };
+
+  const setRideFilter = (filter: RideFilter) => {
+    setRideFilterState(filter);
+    const stored = localStorage.getItem(STORAGE_KEY);
+    const current = stored ? JSON.parse(stored) : {};
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, rideFilter: filter }));
   };
 
   return (
-    <SettingsContext.Provider value={{ unitSystem, setUnitSystem }}>
+    <SettingsContext.Provider value={{ unitSystem, setUnitSystem, rideFilter, setRideFilter }}>
       {children}
     </SettingsContext.Provider>
   );

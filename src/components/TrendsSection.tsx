@@ -17,6 +17,10 @@ interface TrendsData {
   months: MonthlyStats[];
 }
 
+interface TrendsSectionProps {
+  filter?: string;
+}
+
 interface ChartDataPoint {
   month: string;
   value: number;
@@ -26,7 +30,7 @@ function formatHours(seconds: number): number {
   return Math.round(seconds / 3600 * 10) / 10;
 }
 
-export function TrendsSection() {
+export function TrendsSection({ filter = 'all' }: TrendsSectionProps) {
   const [data, setData] = useState<TrendsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +44,7 @@ export function TrendsSection() {
 
     async function fetchTrends() {
       try {
-        const res = await fetch('/api/trends', { signal: controller.signal });
+        const res = await fetch(`/api/trends?filter=${filter}`, { signal: controller.signal });
         clearTimeout(timeoutId);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
@@ -68,7 +72,7 @@ export function TrendsSection() {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, []);
+  }, [filter]);
 
   if (loading) {
     return (
