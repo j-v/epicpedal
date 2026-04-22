@@ -27,6 +27,8 @@ interface PeriodStats {
   zoneTime: number[];
   hrZoneTime: number[];
   activityCount: number;
+  calories: number;
+  avgPower: number | null;
 }
 
 interface Activity {
@@ -327,6 +329,16 @@ export default function Dashboard() {
                     <DashboardCard
                       title="Total riding time"
                       value={formatDuration(stats.movingTime)}
+                    />
+                    <DashboardCard
+                      title="Calories"
+                      value={stats.calories > 0 ? stats.calories.toLocaleString() : null}
+                      unit="kcal"
+                    />
+                    <DashboardCard
+                      title="Avg Power"
+                      value={stats.avgPower?.toString() ?? null}
+                      unit="w"
                     />
                   </>
                 );

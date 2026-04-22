@@ -55,7 +55,7 @@ async function fetchYTDActivities(client: ReturnType<typeof createClient>) {
     oldest,
     newest,
     limit: 300,
-    fields: ['id', 'name', 'icu_zone_times', 'icu_hr_zone_times', 'icu_distance', 'distance', 'total_elevation_gain', 'icu_training_load', 'moving_time', 'type', 'start_date_local'],
+    fields: ['id', 'name', 'icu_zone_times', 'icu_hr_zone_times', 'icu_distance', 'distance', 'total_elevation_gain', 'icu_training_load', 'moving_time', 'elapsed_time', 'type', 'start_date_local', 'calories', 'icu_average_watts', 'icu_weighted_avg_watts'],
   });
   return (activitiesResult ?? []).filter(isRide);
 }

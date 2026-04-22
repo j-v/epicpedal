@@ -9,6 +9,8 @@ export interface PeriodStats {
   activityCount: number;
   zoneTime: number[];
   hrZoneTime: number[];
+  calories: number;
+  avgPower: number | null;
 }
 
 const RIDE_TYPES = ['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide'];
@@ -92,6 +94,21 @@ export function computeStatsForPeriod(
     (sum, a) => sum + (a.moving_time || 0),
     0
   );
+  const totalCalories = filteredActivities.reduce(
+    (sum, a) => sum + (a.calories ?? 0),
+    0
+  );
+
+  const activitiesWithPower = filteredActivities.filter(a => a.icu_average_watts != null);
+  const totalWeightedPower = activitiesWithPower.reduce(
+    (sum, a) => sum + (a.icu_average_watts ?? 0) * (a.elapsed_time || a.moving_time || 0),
+    0
+  );
+  const totalPowerTime = activitiesWithPower.reduce(
+    (sum, a) => sum + (a.elapsed_time || a.moving_time || 0),
+    0
+  );
+  const avgPower = totalPowerTime > 0 ? Math.round(totalWeightedPower / totalPowerTime) : null;
 
   const zoneTime = filteredActivities.reduce(
     (acc, a) => {
@@ -130,6 +147,8 @@ export function computeStatsForPeriod(
     activityCount: filteredActivities.length,
     zoneTime,
     hrZoneTime,
+    calories: Math.round(totalCalories),
+    avgPower,
   };
 }
 
