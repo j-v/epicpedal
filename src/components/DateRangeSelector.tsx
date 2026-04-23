@@ -10,10 +10,6 @@ const presets: { id: DatePreset; label: string }[] = [
   { id: 'week', label: 'This Week' },
   { id: 'month', label: 'This Month' },
   { id: 'year', label: 'YTD' },
-  { id: 'last7', label: 'Last 7d' },
-  { id: 'last30', label: 'Last 30d' },
-  { id: 'last90', label: 'Last 90d' },
-  { id: 'last12m', label: '12 Months' },
   { id: 'allTime', label: 'All Time' },
   { id: 'custom', label: 'Custom' },
 ];
@@ -105,6 +101,8 @@ export function DateRangeSelector() {
                   mode="single"
                   selected={new Date(customStart + 'T00:00:00')}
                   onSelect={handleStartSelect}
+                  defaultMonth={new Date(customStart + 'T00:00:00')}
+                  captionLayout="dropdown"
                   classNames={{
                     caption: 'text-sm font-medium text-slate-900 dark:text-white',
                     day: 'text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md',
@@ -135,6 +133,8 @@ export function DateRangeSelector() {
                   mode="single"
                   selected={new Date(customEnd + 'T00:00:00')}
                   onSelect={handleEndSelect}
+                  defaultMonth={new Date(customEnd + 'T00:00:00')}
+                  captionLayout="dropdown"
                   classNames={{
                     caption: 'text-sm font-medium text-slate-900 dark:text-white',
                     day: 'text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md',

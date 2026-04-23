@@ -7,10 +7,6 @@ export type DatePreset =
   | 'week' 
   | 'month' 
   | 'year' 
-  | 'last7' 
-  | 'last30' 
-  | 'last90' 
-  | 'last12m' 
   | 'allTime' 
   | 'custom';
 
@@ -33,18 +29,6 @@ function formatDate(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
-}
-
-function subtractDays(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(result.getDate() - days);
-  return result;
-}
-
-function subtractMonths(date: Date, months: number): Date {
-  const result = new Date(date);
-  result.setMonth(result.getMonth() - months);
-  return result;
 }
 
 function getStartOfWeek(date: Date): Date {
@@ -73,14 +57,6 @@ export function getDateRangeForPreset(preset: DatePreset): DateRange {
       return { startDate: formatDate(getStartOfMonth(todayObj)), endDate: today, preset };
     case 'year':
       return { startDate: `${now.getFullYear()}-01-01`, endDate: today, preset };
-    case 'last7':
-      return { startDate: formatDate(subtractDays(todayObj, 6)), endDate: today, preset };
-    case 'last30':
-      return { startDate: formatDate(subtractDays(todayObj, 29)), endDate: today, preset };
-    case 'last90':
-      return { startDate: formatDate(subtractDays(todayObj, 89)), endDate: today, preset };
-    case 'last12m':
-      return { startDate: formatDate(subtractMonths(todayObj, 12)), endDate: today, preset };
     case 'allTime':
       return { startDate: '2020-01-01', endDate: today, preset };
     case 'custom':
