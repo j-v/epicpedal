@@ -191,10 +191,6 @@ export default function Dashboard() {
           </div>
         </header>
 
-        <section className="mb-8">
-          <DateRangeSelector />
-        </section>
-
         {data.latestActivity && (
           <section className="mb-8">
             <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
@@ -240,18 +236,20 @@ export default function Dashboard() {
             </section>
           )}
 
-          {data.wellnessAvailable && data.wellness && (
-            <section className="mb-8">
-              <TrainingLoadCard
-                ctl={data.wellness.ctl}
-                atl={data.wellness.atl}
-                tsb={data.wellness.tsb}
-              />
-            </section>
-          )}
+        <section className="mb-8">
+          <TrainingLoadCard
+            ctl={data.wellness?.ctl ?? null}
+            atl={data.wellness?.atl ?? null}
+            tsb={data.wellness?.tsb ?? null}
+          />
+        </section>
 
-          <section className="mb-8">
-            <div className="flex items-center justify-between mb-4">
+        <section className="mb-8">
+          <DateRangeSelector />
+        </section>
+
+        <section className="mb-8">
+          <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
                   Training Stats
