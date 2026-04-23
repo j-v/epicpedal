@@ -9,9 +9,10 @@ interface TrendChartProps {
   color: string;
   label: string;
   unit: string;
+  subtitle?: string;
 }
 
-export function TrendChart({ data, dataKey, color, label, unit }: TrendChartProps) {
+export function TrendChart({ data, dataKey, color, label, unit, subtitle }: TrendChartProps) {
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
@@ -32,7 +33,7 @@ export function TrendChart({ data, dataKey, color, label, unit }: TrendChartProp
           {label}
         </h3>
         <span className="text-xs text-slate-400 dark:text-slate-500">
-          Past 12 months
+          {subtitle || 'Past 12 months'}
         </span>
       </div>
       <div className="h-64">

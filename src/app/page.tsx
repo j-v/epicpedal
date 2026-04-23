@@ -334,7 +334,8 @@ export default function Dashboard() {
           <TrendsSection 
             filter={rideFilter} 
             startDate={dateRange.startDate} 
-            endDate={dateRange.endDate} 
+            endDate={dateRange.endDate}
+            preset={dateRange.preset}
           />
         </div>
 

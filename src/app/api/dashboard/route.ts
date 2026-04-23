@@ -248,7 +248,7 @@ export async function GET(request: Request) {
       }
     }
 
-    let stats = combineMonthlyStats(completeSummaries, rideFilter);
+    const stats = combineMonthlyStats(completeSummaries, rideFilter);
 
     if (firstPartial) {
       const [year, mon] = firstPartial.split('-').map(Number);
@@ -262,17 +262,23 @@ export async function GET(request: Request) {
           endDate,
           rideFilter
         );
-        const firstPartialSummary = summarizeMonth(currentMonthCache.activities, firstPartial);
-        const combinedStats: MonthlySummary[] = [];
-        if (rideFilter === 'indoor') {
-          combinedStats.push({ ...firstPartialSummary, ...firstPartialSummary.byType.indoor });
-        } else if (rideFilter === 'outdoor') {
-          combinedStats.push({ ...firstPartialSummary, ...firstPartialSummary.byType.outdoor });
-        } else {
-          combinedStats.push(firstPartialSummary);
+        stats.distance += partialStats.distance;
+        stats.elevation += partialStats.elevation;
+        stats.load += partialStats.load;
+        stats.movingTime += partialStats.movingTime;
+        stats.calories += partialStats.calories;
+        stats.activityCount += partialStats.activityCount;
+        for (let i = 0; i < 5; i++) {
+          stats.zoneTime[i] += partialStats.zoneTime[i];
+          stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
         }
-        const combined = combineMonthlyStats([...combinedStats, ...completeSummaries], rideFilter);
-        stats = combined;
+        if (partialStats.avgPower != null) {
+          if (stats.avgPower != null) {
+            stats.avgPower = Math.round((stats.avgPower + partialStats.avgPower) / 2);
+          } else {
+            stats.avgPower = partialStats.avgPower;
+          }
+        }
       } else {
         let partialCache = await getCachedPartialMonth(firstPartial);
         if (!partialCache) {
@@ -286,33 +292,22 @@ export async function GET(request: Request) {
           endDate,
           rideFilter
         );
-        const firstPartialSummary = summarizeMonth(partialCache.activities, firstPartial);
-        if (rideFilter === 'indoor') {
-          stats.distance += firstPartialSummary.byType.indoor.distance;
-          stats.elevation += firstPartialSummary.byType.indoor.elevation;
-          stats.load += firstPartialSummary.byType.indoor.load;
-          stats.movingTime += firstPartialSummary.byType.indoor.movingTime;
-          stats.calories += firstPartialSummary.byType.indoor.calories;
-          stats.activityCount += firstPartialSummary.byType.indoor.activityCount;
-          if (firstPartialSummary.byType.indoor.avgPower != null && stats.avgPower != null) {
-            stats.avgPower = Math.round((stats.avgPower + firstPartialSummary.byType.indoor.avgPower) / 2);
-          } else if (firstPartialSummary.byType.indoor.avgPower != null) {
-            stats.avgPower = firstPartialSummary.byType.indoor.avgPower;
+        stats.distance += partialStats.distance;
+        stats.elevation += partialStats.elevation;
+        stats.load += partialStats.load;
+        stats.movingTime += partialStats.movingTime;
+        stats.calories += partialStats.calories;
+        stats.activityCount += partialStats.activityCount;
+        for (let i = 0; i < 5; i++) {
+          stats.zoneTime[i] += partialStats.zoneTime[i];
+          stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
+        }
+        if (partialStats.avgPower != null) {
+          if (stats.avgPower != null) {
+            stats.avgPower = Math.round((stats.avgPower + partialStats.avgPower) / 2);
+          } else {
+            stats.avgPower = partialStats.avgPower;
           }
-        } else if (rideFilter === 'outdoor') {
-          stats.distance += firstPartialSummary.byType.outdoor.distance;
-          stats.elevation += firstPartialSummary.byType.outdoor.elevation;
-          stats.load += firstPartialSummary.byType.outdoor.load;
-          stats.movingTime += firstPartialSummary.byType.outdoor.movingTime;
-          stats.calories += firstPartialSummary.byType.outdoor.calories;
-          stats.activityCount += firstPartialSummary.byType.outdoor.activityCount;
-        } else {
-          stats.distance += firstPartialSummary.distance;
-          stats.elevation += firstPartialSummary.elevation;
-          stats.load += firstPartialSummary.load;
-          stats.movingTime += firstPartialSummary.movingTime;
-          stats.calories += firstPartialSummary.calories;
-          stats.activityCount += firstPartialSummary.activityCount;
         }
       }
     }
@@ -335,6 +330,10 @@ export async function GET(request: Request) {
         stats.movingTime += partialStats.movingTime;
         stats.calories += partialStats.calories;
         stats.activityCount += partialStats.activityCount;
+        for (let i = 0; i < 5; i++) {
+          stats.zoneTime[i] += partialStats.zoneTime[i];
+          stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
+        }
         if (partialStats.avgPower != null) {
           if (stats.avgPower != null) {
             stats.avgPower = Math.round((stats.avgPower + partialStats.avgPower) / 2);
@@ -361,6 +360,10 @@ export async function GET(request: Request) {
         stats.movingTime += partialStats.movingTime;
         stats.calories += partialStats.calories;
         stats.activityCount += partialStats.activityCount;
+        for (let i = 0; i < 5; i++) {
+          stats.zoneTime[i] += partialStats.zoneTime[i];
+          stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
+        }
         if (partialStats.avgPower != null) {
           if (stats.avgPower != null) {
             stats.avgPower = Math.round((stats.avgPower + partialStats.avgPower) / 2);

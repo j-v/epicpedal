@@ -66,7 +66,7 @@ export function DateRangeSelector() {
 
   return (
     <div className="space-y-3">
-      <div className="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-x-auto">
+      <div className="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-x-auto scrollbar-hide">
         {presets.map((preset) => (
           <button
             key={preset.id}

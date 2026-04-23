@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { TrendChart } from '@/components/TrendChart';
 import { useSettings } from '@/components/SettingsContext';
+import { DatePreset } from '@/components/DateRangeContext';
 
 interface MonthlyStats {
   month: string;
@@ -21,6 +22,7 @@ interface TrendsSectionProps {
   filter?: string;
   startDate: string;
   endDate: string;
+  preset: DatePreset;
 }
 
 interface ChartDataPoint {
@@ -32,30 +34,50 @@ function formatHours(seconds: number): number {
   return Math.round(seconds / 3600 * 10) / 10;
 }
 
-function getTrendsSubtitle(startDate: string, endDate: string): string {
-  const start = new Date(startDate + 'T00:00:00');
-  const end = new Date(endDate + 'T00:00:00');
-  const now = new Date();
-  const twelveMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 12, now.getDate());
-  
-  const startApprox = Math.abs(start.getTime() - twelveMonthsAgo.getTime()) < 30 * 24 * 60 * 60 * 1000;
-  const endApprox = Math.abs(end.getTime() - now.getTime()) < 2 * 24 * 60 * 60 * 1000;
-  
-  if (startApprox && endApprox) {
-    return 'Past 12 months';
+function getTrendsSubtitle(preset: DatePreset, startDate: string, endDate: string): string {
+  if (preset === 'allTime' || preset === 'custom') {
+    const start = new Date(startDate + 'T00:00:00');
+    const end = new Date(endDate + 'T00:00:00');
+    const startLabel = start.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    const endLabel = end.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    return `${startLabel} – ${endLabel}`;
   }
   
-  const startLabel = start.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  const endLabel = end.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  return `${startLabel} – ${endLabel}`;
+  return 'Past 12 months';
 }
 
-export function TrendsSection({ filter = 'all', startDate, endDate }: TrendsSectionProps) {
+function get12MonthRange() {
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  end.setHours(23, 59, 59, 999);
+  
+  const start = new Date(now.getFullYear(), now.getMonth() - 12, now.getDate());
+  
+  const formatDate = (d: Date) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+  
+  return {
+    startDate: formatDate(start),
+    endDate: formatDate(end),
+  };
+}
+
+export function TrendsSection({ filter = 'all', startDate, endDate, preset }: TrendsSectionProps) {
   const [data, setData] = useState<TrendsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { unitSystem } = useSettings();
   const isImperial = unitSystem === 'imperial';
+
+  const fetchRange = useMemo(() => {
+    return (preset === 'allTime' || preset === 'custom')
+      ? { startDate, endDate }
+      : get12MonthRange();
+  }, [preset, startDate, endDate]);
 
   useEffect(() => {
     let mounted = true;
@@ -64,7 +86,7 @@ export function TrendsSection({ filter = 'all', startDate, endDate }: TrendsSect
 
     async function fetchTrends() {
       try {
-        const res = await fetch(`/api/trends?filter=${filter}&startDate=${startDate}&endDate=${endDate}`, { signal: controller.signal });
+        const res = await fetch(`/api/trends?filter=${filter}&startDate=${fetchRange.startDate}&endDate=${fetchRange.endDate}`, { signal: controller.signal });
         clearTimeout(timeoutId);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
@@ -92,7 +114,7 @@ export function TrendsSection({ filter = 'all', startDate, endDate }: TrendsSect
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [filter, startDate, endDate]);
+  }, [filter, fetchRange]);
 
   if (loading) {
     return (
@@ -137,14 +159,13 @@ export function TrendsSection({ filter = 'all', startDate, endDate }: TrendsSect
     value: isImperial ? Math.round(m.elevation * 3.28084) : m.elevation,
   }));
 
+  const subtitle = getTrendsSubtitle(preset, startDate, endDate);
+
   return (
     <section className="mb-8">
       <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
         Trends
       </h2>
-      <p className="text-sm text-slate-400 dark:text-slate-500 mb-4">
-        {getTrendsSubtitle(startDate, endDate)}
-      </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <TrendChart
           data={distanceData}
@@ -152,6 +173,7 @@ export function TrendsSection({ filter = 'all', startDate, endDate }: TrendsSect
           color="#f97316"
           label="Distance"
           unit={isImperial ? 'mi' : 'km'}
+          subtitle={subtitle}
         />
         <TrendChart
           data={timeData}
@@ -159,6 +181,7 @@ export function TrendsSection({ filter = 'all', startDate, endDate }: TrendsSect
           color="#22c55e"
           label="Riding Time"
           unit="hrs"
+          subtitle={subtitle}
         />
         <TrendChart
           data={loadData}
@@ -166,6 +189,7 @@ export function TrendsSection({ filter = 'all', startDate, endDate }: TrendsSect
           color="#a855f7"
           label="Training Load"
           unit="TSS"
+          subtitle={subtitle}
         />
         <TrendChart
           data={elevationData}
@@ -173,6 +197,7 @@ export function TrendsSection({ filter = 'all', startDate, endDate }: TrendsSect
           color="#0ea5e9"
           label="Elevation"
           unit={isImperial ? 'ft' : 'm'}
+          subtitle={subtitle}
         />
       </div>
     </section>
