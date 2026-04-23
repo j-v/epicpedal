@@ -103,6 +103,7 @@ export function DateRangeSelector() {
                   onSelect={handleStartSelect}
                   defaultMonth={new Date(customStart + 'T00:00:00')}
                   captionLayout="dropdown"
+                  navLayout="around"
                   classNames={{
                     caption: 'text-sm font-medium text-slate-900 dark:text-white',
                     day: 'text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md',
@@ -135,6 +136,7 @@ export function DateRangeSelector() {
                   onSelect={handleEndSelect}
                   defaultMonth={new Date(customEnd + 'T00:00:00')}
                   captionLayout="dropdown"
+                  navLayout="around"
                   classNames={{
                     caption: 'text-sm font-medium text-slate-900 dark:text-white',
                     day: 'text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md',
