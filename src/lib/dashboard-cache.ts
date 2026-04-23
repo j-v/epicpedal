@@ -1,12 +1,6 @@
 import { kv } from '@vercel/kv';
 import type { Activity } from 'intervals-icu';
-
-export interface ActivitiesCache {
-  activities: Activity[];
-  latestActivityId: string;
-  ytdStartDate: string;
-  fetchedAt: number;
-}
+import type { MonthlySummary } from './activity-stats';
 
 export interface WellnessCache {
   ctl: number | null;
@@ -42,34 +36,66 @@ async function del(key: string): Promise<void> {
   }
 }
 
-const ACTIVITIES_KEY = 'dashboard:activities';
+const MONTHLY_SUMMARIES_KEY = 'dashboard:monthly_summaries';
+const CURRENT_MONTH_KEY = 'dashboard:current_month';
 const WELLNESS_KEY = 'dashboard:wellness';
-const MONTHLY_KEY_PREFIX = 'dashboard:monthly:';
+const PARTIAL_MONTH_PREFIX = 'dashboard:partial_month:';
 
-export interface MonthlyCache {
-  distance: number;
-  elevation: number;
-  load: number;
-  movingTime: number;
-  activityCount: number;
+export interface MonthlySummariesCache {
+  byYear: Record<string, MonthlySummary[]>;
+  latestActivityId: string;
   fetchedAt: number;
 }
 
-export async function getCachedMonthly(month: string): Promise<MonthlyCache | null> {
-  return await get(`${MONTHLY_KEY_PREFIX}${month}`);
+export interface CurrentMonthCache {
+  activities: Activity[];
+  latestActivityId: string;
+  month: string;
+  fetchedAt: number;
 }
 
-export async function setCachedMonthly(month: string, data: MonthlyCache, isCurrentMonth: boolean): Promise<void> {
-  const ttl = isCurrentMonth ? 3600 : 2592000;
-  await set(`${MONTHLY_KEY_PREFIX}${month}`, data, { ex: ttl });
+export interface PartialMonthCache {
+  activities: Activity[];
+  month: string;
+  fetchedAt: number;
 }
 
-export async function getCachedActivities(): Promise<ActivitiesCache | null> {
-  return await get(ACTIVITIES_KEY);
+export async function getCachedMonthlySummaries(): Promise<MonthlySummariesCache | null> {
+  return await get(MONTHLY_SUMMARIES_KEY);
 }
 
-export async function setCachedActivities(data: ActivitiesCache): Promise<void> {
-  await set(ACTIVITIES_KEY, data, { ex: 3600 });
+export async function setCachedMonthlySummaries(data: MonthlySummariesCache): Promise<void> {
+  await set(MONTHLY_SUMMARIES_KEY, data, { ex: 21600 });
+}
+
+export async function updateCachedYear(year: string, summaries: MonthlySummary[]): Promise<void> {
+  const existing = await getCachedMonthlySummaries();
+  const byYear = existing?.byYear ? { ...existing.byYear } : {};
+  byYear[year] = summaries;
+  
+  const updated: MonthlySummariesCache = {
+    byYear,
+    latestActivityId: existing?.latestActivityId ?? '',
+    fetchedAt: existing?.fetchedAt ?? Date.now(),
+  };
+  
+  await setCachedMonthlySummaries(updated);
+}
+
+export async function getCachedCurrentMonth(): Promise<CurrentMonthCache | null> {
+  return await get(CURRENT_MONTH_KEY);
+}
+
+export async function setCachedCurrentMonth(data: CurrentMonthCache): Promise<void> {
+  await set(CURRENT_MONTH_KEY, data, { ex: 3600 });
+}
+
+export async function getCachedPartialMonth(month: string): Promise<PartialMonthCache | null> {
+  return await get(`${PARTIAL_MONTH_PREFIX}${month}`);
+}
+
+export async function setCachedPartialMonth(month: string, data: PartialMonthCache): Promise<void> {
+  await set(`${PARTIAL_MONTH_PREFIX}${month}`, data, { ex: 86400 });
 }
 
 export async function getCachedWellness(): Promise<WellnessCache | null> {
@@ -81,23 +107,18 @@ export async function setCachedWellness(data: WellnessCache): Promise<void> {
 }
 
 export async function invalidateCache(): Promise<void> {
-  await del(ACTIVITIES_KEY);
-  await del(WELLNESS_KEY);
-}
-
-export async function invalidateMonthlyCache(month: string): Promise<void> {
-  await del(`${MONTHLY_KEY_PREFIX}${month}`);
-}
-
-export async function invalidateAllMonthlyCache(): Promise<void> {
+  const keysToDelete: string[] = [MONTHLY_SUMMARIES_KEY, CURRENT_MONTH_KEY, WELLNESS_KEY];
+  
   if (useKV) {
-    const keys = await kv.keys(`${MONTHLY_KEY_PREFIX}*`);
-    await Promise.all(keys.map(k => kv.del(k)));
+    const partialKeys = await kv.keys(`${PARTIAL_MONTH_PREFIX}*`);
+    keysToDelete.push(...partialKeys);
   } else {
     for (const k of memoryCache.keys()) {
-      if (k.startsWith(MONTHLY_KEY_PREFIX)) {
-        memoryCache.delete(k);
+      if (k.startsWith(PARTIAL_MONTH_PREFIX)) {
+        keysToDelete.push(k);
       }
     }
   }
+  
+  await Promise.all(keysToDelete.map(k => del(k)));
 }

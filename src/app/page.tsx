@@ -1,19 +1,20 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { TimePeriodTabs } from '@/components/TimePeriodTabs';
+import { DateRangeSelector } from '@/components/DateRangeSelector';
 import { DashboardCard, TrainingLoadCard, ZoneChart } from '@/components/DashboardCard';
 import { TrendsSection } from '@/components/TrendsSection';
 import { useSettings } from '@/components/SettingsContext';
+import { useDateRange } from '@/components/DateRangeContext';
 import { SettingsDialog } from '@/components/SettingsDialog';
 import type { RideFilter } from '@/lib/activity-stats';
 
 interface DashboardData {
-  day: PeriodStats;
-  week: PeriodStats;
-  month: PeriodStats;
-  year: PeriodStats;
+  stats: PeriodStats;
+  wellness: { ctl: number | null; atl: number | null; tsb: number | null } | null;
+  wellnessAvailable: boolean;
   latestActivity: Activity | null;
+  periodLabel: string;
 }
 
 interface PeriodStats {
@@ -22,12 +23,9 @@ interface PeriodStats {
   elevation: number;
   load: number;
   movingTime: number;
-  ctl: number | null;
-  atl: number | null;
-  tsb: number | null;
+  activityCount: number;
   zoneTime: number[];
   hrZoneTime: number[];
-  activityCount: number;
   calories: number;
   avgPower: number | null;
 }
@@ -59,29 +57,8 @@ function formatDate(dateStr: string): string {
   });
 }
 
-function formatDistance(km: number, imperial: boolean): string {
-  if (imperial) {
-    return (km * 0.621371).toFixed(1);
-  }
-  return km.toFixed(1);
-}
-
-function formatElevation(meters: number, imperial: boolean): string {
-  if (imperial) {
-    return Math.round(meters * 3.28084).toString();
-  }
-  return Math.round(meters).toString();
-}
-
-function formatSpeed(metersPerSec: number, imperial: boolean): string {
-  if (imperial) {
-    return (metersPerSec * 2.23694).toFixed(1);
-  }
-  return (metersPerSec * 3.6).toFixed(1);
-}
-
 export default function Dashboard() {
-  const [activePeriod, setActivePeriod] = useState('week');
+  const { dateRange } = useDateRange();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -97,9 +74,10 @@ export default function Dashboard() {
     async function fetchData() {
       try {
         setLoading(true);
-        const res = await fetch(`/api/dashboard?filter=${rideFilter}`, {
-          signal: controller.signal,
-        });
+        const res = await fetch(
+          `/api/dashboard?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}&filter=${rideFilter}`,
+          { signal: controller.signal }
+        );
         clearTimeout(timeoutId);
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch data`);
         const json = await res.json();
@@ -122,12 +100,14 @@ export default function Dashboard() {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [rideFilter]);
+  }, [dateRange.startDate, dateRange.endDate, rideFilter]);
 
   async function handleRefresh() {
     setRefreshing(true);
     try {
-      const res = await fetch(`/api/dashboard?refresh=true&filter=${rideFilter}`);
+      const res = await fetch(
+        `/api/dashboard?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}&filter=${rideFilter}&refresh=true`
+      );
       if (res.ok) {
         const json = await res.json();
         setData(json);
@@ -157,9 +137,8 @@ export default function Dashboard() {
 
   if (!data) return null;
 
-  const stats = data[activePeriod as keyof DashboardData] as PeriodStats;
+  const stats = data.stats;
   const isImperial = unitSystem === 'imperial';
-  const distanceUnit = isImperial ? 'mi' : 'km';
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
@@ -212,6 +191,10 @@ export default function Dashboard() {
           </div>
         </header>
 
+        <section className="mb-8">
+          <DateRangeSelector />
+        </section>
+
         {data.latestActivity && (
           <section className="mb-8">
             <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
@@ -235,7 +218,7 @@ export default function Dashboard() {
                   <div className="flex gap-6">
                     <div>
                       <div className="text-2xl font-bold">
-                        {formatDistance(data.latestActivity.distance, unitSystem === 'imperial')} {unitSystem === 'imperial' ? 'mi' : 'km'}
+                        {(unitSystem === 'imperial' ? data.latestActivity.distance * 0.621371 : data.latestActivity.distance).toFixed(1)} {unitSystem === 'imperial' ? 'mi' : 'km'}
                       </div>
                       <div className="text-sm text-white/80">Distance</div>
                     </div>
@@ -247,7 +230,7 @@ export default function Dashboard() {
                     </div>
                     <div>
                       <div className="text-2xl font-bold">
-                        {formatElevation(data.latestActivity.elevation, unitSystem === 'imperial')} {unitSystem === 'imperial' ? 'ft' : 'm'}
+                        {unitSystem === 'imperial' ? Math.round(data.latestActivity.elevation * 3.28084) : Math.round(data.latestActivity.elevation)} {unitSystem === 'imperial' ? 'ft' : 'm'}
                       </div>
                       <div className="text-sm text-white/80">Elevation</div>
                     </div>
@@ -257,13 +240,15 @@ export default function Dashboard() {
             </section>
           )}
 
-          <section className="mb-8">
-            <TrainingLoadCard
-              ctl={stats.ctl}
-              atl={stats.atl}
-              tsb={stats.tsb}
-            />
-          </section>
+          {data.wellnessAvailable && data.wellness && (
+            <section className="mb-8">
+              <TrainingLoadCard
+                ctl={data.wellness.ctl}
+                atl={data.wellness.atl}
+                tsb={data.wellness.tsb}
+              />
+            </section>
+          )}
 
           <section className="mb-8">
             <div className="flex items-center justify-between mb-4">
@@ -272,30 +257,9 @@ export default function Dashboard() {
                   Training Stats
                 </h2>
                 <p className="text-sm text-slate-400 dark:text-slate-500">
-                  {(() => {
-                    const now = new Date();
-                    const formatDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                    let oldest: Date;
-                    if (activePeriod === 'day') {
-                      oldest = now;
-                    } else if (activePeriod === 'week') {
-                      const dayOfWeek = now.getDay();
-                      const daysToMonday = (dayOfWeek + 6) % 7;
-                      oldest = new Date(now);
-                      oldest.setDate(oldest.getDate() - daysToMonday);
-                    } else if (activePeriod === 'month') {
-                      oldest = new Date(now.getFullYear(), now.getMonth(), 1);
-                    } else {
-                      oldest = new Date(now.getFullYear(), 0, 1);
-                    }
-                    return `${formatDate(oldest)} - ${formatDate(now)}`;
-                  })()}
+                  {data.periodLabel}
                 </p>
               </div>
-              <TimePeriodTabs
-                activePeriod={activePeriod}
-                onPeriodChange={setActivePeriod}
-              />
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -367,7 +331,11 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <TrendsSection filter={rideFilter} />
+          <TrendsSection 
+            filter={rideFilter} 
+            startDate={dateRange.startDate} 
+            endDate={dateRange.endDate} 
+          />
         </div>
 
       <SettingsDialog isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />

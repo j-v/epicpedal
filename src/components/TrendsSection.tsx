@@ -19,6 +19,8 @@ interface TrendsData {
 
 interface TrendsSectionProps {
   filter?: string;
+  startDate: string;
+  endDate: string;
 }
 
 interface ChartDataPoint {
@@ -30,7 +32,25 @@ function formatHours(seconds: number): number {
   return Math.round(seconds / 3600 * 10) / 10;
 }
 
-export function TrendsSection({ filter = 'all' }: TrendsSectionProps) {
+function getTrendsSubtitle(startDate: string, endDate: string): string {
+  const start = new Date(startDate + 'T00:00:00');
+  const end = new Date(endDate + 'T00:00:00');
+  const now = new Date();
+  const twelveMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 12, now.getDate());
+  
+  const startApprox = Math.abs(start.getTime() - twelveMonthsAgo.getTime()) < 30 * 24 * 60 * 60 * 1000;
+  const endApprox = Math.abs(end.getTime() - now.getTime()) < 2 * 24 * 60 * 60 * 1000;
+  
+  if (startApprox && endApprox) {
+    return 'Past 12 months';
+  }
+  
+  const startLabel = start.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const endLabel = end.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  return `${startLabel} – ${endLabel}`;
+}
+
+export function TrendsSection({ filter = 'all', startDate, endDate }: TrendsSectionProps) {
   const [data, setData] = useState<TrendsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +64,7 @@ export function TrendsSection({ filter = 'all' }: TrendsSectionProps) {
 
     async function fetchTrends() {
       try {
-        const res = await fetch(`/api/trends?filter=${filter}`, { signal: controller.signal });
+        const res = await fetch(`/api/trends?filter=${filter}&startDate=${startDate}&endDate=${endDate}`, { signal: controller.signal });
         clearTimeout(timeoutId);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
@@ -72,7 +92,7 @@ export function TrendsSection({ filter = 'all' }: TrendsSectionProps) {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [filter]);
+  }, [filter, startDate, endDate]);
 
   if (loading) {
     return (
@@ -120,8 +140,11 @@ export function TrendsSection({ filter = 'all' }: TrendsSectionProps) {
   return (
     <section className="mb-8">
       <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
-        12-Month Trends
+        Trends
       </h2>
+      <p className="text-sm text-slate-400 dark:text-slate-500 mb-4">
+        {getTrendsSubtitle(startDate, endDate)}
+      </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <TrendChart
           data={distanceData}

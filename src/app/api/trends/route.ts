@@ -1,129 +1,424 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/intervals';
-import { filterRides, type RideFilter } from '@/lib/activity-stats';
+import {
+  getCachedMonthlySummaries,
+  getCachedCurrentMonth,
+  setCachedCurrentMonth,
+  getCachedPartialMonth,
+  setCachedPartialMonth,
+  updateCachedYear,
+  type MonthlySummariesCache,
+  type CurrentMonthCache,
+} from '@/lib/dashboard-cache';
+import {
+  summarizeMonth,
+  getMonthBreakdown,
+  isRide,
+  type RideFilter,
+  type MonthlySummary,
+} from '@/lib/activity-stats';
 import type { Activity } from 'intervals-icu';
 
-const TRENDS_CACHE_KEY = 'dashboard:trends_12m';
-const TRENDS_CACHE_TTL = 3600;
+const ACTIVITIES_FRESH_TTL = 5 * 60 * 1000;
 
-const useKV = !!process.env.KV_REST_API_URL;
-const memoryCache = new Map<string, { activities: Activity[]; fetchedAt: number }>();
+const ACTIVITY_FIELDS = [
+  'id', 'name', 'icu_zone_times', 'icu_hr_zone_times', 'icu_distance', 'distance',
+  'total_elevation_gain', 'icu_training_load', 'moving_time', 'elapsed_time',
+  'type', 'start_date_local', 'calories', 'icu_average_watts', 'icu_weighted_avg_watts',
+];
 
-async function getTrendsCache(): Promise<{ activities: Activity[]; fetchedAt: number } | null> {
-  if (useKV) {
-    const { kv } = await import('@vercel/kv');
-    return await kv.get(TRENDS_CACHE_KEY) as { activities: Activity[]; fetchedAt: number } | null;
-  }
-  return (memoryCache.get(TRENDS_CACHE_KEY) as { activities: Activity[]; fetchedAt: number }) ?? null;
+function formatDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
-async function setTrendsCache(data: { activities: Activity[]; fetchedAt: number }): Promise<void> {
-  if (useKV) {
-    const { kv } = await import('@vercel/kv');
-    await kv.set(TRENDS_CACHE_KEY, data, { ex: TRENDS_CACHE_TTL });
-  } else {
-    memoryCache.set(TRENDS_CACHE_KEY, data);
-  }
-}
-
-const RIDE_TYPES = ['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide'];
-
-function isRideType(type: string | undefined): boolean {
-  return RIDE_TYPES.includes(type || '');
-}
-
-function getMonthsBack(count: number): { monthStr: string; label: string; start: string; end: string }[] {
+function getToday(): string {
   const now = new Date();
-  const months: { monthStr: string; label: string; start: string; end: string }[] = [];
-
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const year = d.getFullYear();
-    const month = d.getMonth() + 1;
-    const monthStr = `${year}-${String(month).padStart(2, '0')}`;
-    const label = d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
-
-    const start = `${monthStr}-01`;
-    const nextMonth = new Date(year, month, 1);
-    const end = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-${String(nextMonth.getDate()).padStart(2, '0')}`;
-
-    months.push({ monthStr, label, start, end });
-  }
-  return months;
+  return formatDate(now);
 }
 
-function computeMonthlyStats(activities: Activity[], rideFilter: RideFilter): { month: string; label: string; distance: number; elevation: number; load: number; movingTime: number; activityCount: number }[] {
-  const monthsList = getMonthsBack(12);
-  const results: { month: string; label: string; distance: number; elevation: number; load: number; movingTime: number; activityCount: number }[] = [];
-
-  for (const { monthStr, label, start, end } of monthsList) {
-    const byDate = activities.filter(a => {
-      const date = a.start_date_local?.slice(0, 10);
-      return date && date >= start && date < end;
-    }).filter(a => isRideType(a.type));
-
-    const filtered = filterRides(byDate, rideFilter);
-
-    const distance = filtered.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0);
-    const elevation = filtered.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
-    const load = filtered.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
-    const movingTime = filtered.reduce((sum, a) => sum + (a.moving_time || 0), 0);
-
-    results.push({
-      month: label,
-      label,
-      distance: Math.round(distance / 1000 * 10) / 10,
-      elevation: Math.round(elevation),
-      load: Math.round(load),
-      movingTime: Math.round(movingTime),
-      activityCount: filtered.length,
-    });
-  }
-
-  return results;
-}
-
-async function fetch12MonthActivities(client: ReturnType<typeof createClient>): Promise<Activity[]> {
+function getCurrentMonth(): string {
   const now = new Date();
-  const yearAgo = new Date(now.getFullYear(), now.getMonth() - 11, 1);
-  const yearAgoStr = `${yearAgo.getFullYear()}-${String(yearAgo.getMonth() + 1).padStart(2, '0')}-01`;
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
 
+async function fetchAndSummarizeYear(
+  client: ReturnType<typeof createClient>,
+  year: number
+): Promise<MonthlySummary[]> {
   const result = await client.activities.listActivities({
-    oldest: yearAgoStr,
-    newest: today,
+    oldest: `${year}-01-01`,
+    newest: `${year}-12-31`,
     limit: 300,
-    fields: ['icu_distance', 'distance', 'total_elevation_gain', 'icu_training_load', 'moving_time', 'type', 'start_date_local'],
+    fields: ACTIVITY_FIELDS,
   });
-  return (result ?? []).filter(a => isRideType(a.type));
+  const activities = (result ?? []).filter(isRide);
+  const summaries: MonthlySummary[] = [];
+  for (let mon = 0; mon < 12; mon++) {
+    const monthStr = `${year}-${String(mon + 1).padStart(2, '0')}`;
+    const monthActivities = activities.filter(a => {
+      const d = a.start_date_local?.slice(0, 7);
+      return d === monthStr;
+    });
+    summaries.push(summarizeMonth(monthActivities, monthStr));
+  }
+  return summaries;
+}
+
+async function fetchActivitiesForMonth(
+  client: ReturnType<typeof createClient>,
+  month: string
+): Promise<Activity[]> {
+  const [year, mon] = month.split('-').map(Number);
+  const nextMonth = mon === 12
+    ? `${year + 1}-01`
+    : `${year}-${String(mon + 1).padStart(2, '0')}`;
+  const result = await client.activities.listActivities({
+    oldest: `${month}-01`,
+    newest: `${nextMonth}-01`,
+    limit: 300,
+    fields: ACTIVITY_FIELDS,
+  });
+  return (result ?? []).filter(isRide);
 }
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const forceRefresh = searchParams.get('refresh') === 'true';
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
     const rideFilter = (searchParams.get('filter') as RideFilter) || 'all';
+    const forceRefresh = searchParams.get('refresh') === 'true';
+
+    if (!startDate || !endDate) {
+      return NextResponse.json(
+        { error: 'startDate and endDate are required' },
+        { status: 400 }
+      );
+    }
+
     const now = Date.now();
     const client = createClient();
 
-    let activities: Activity[];
-
-    if (!forceRefresh) {
-      const cached = await getTrendsCache();
-      if (cached && (now - cached.fetchedAt) < TRENDS_CACHE_TTL * 1000) {
-        activities = cached.activities;
-      } else {
-        activities = await fetch12MonthActivities(client);
-        await setTrendsCache({ activities, fetchedAt: now });
-      }
-    } else {
-      activities = await fetch12MonthActivities(client);
-      await setTrendsCache({ activities, fetchedAt: now });
+    if (forceRefresh) {
+      const { invalidateCache } = await import('@/lib/dashboard-cache');
+      await invalidateCache();
     }
 
-    const months = computeMonthlyStats(activities, rideFilter);
+    let monthlySummaries = await getCachedMonthlySummaries();
+    let currentMonthCache = await getCachedCurrentMonth();
 
-    return NextResponse.json({ months }, {
+    const startYear = new Date(startDate + 'T00:00:00').getFullYear();
+    const endYear = new Date(endDate + 'T00:00:00').getFullYear();
+
+    const needsFullRefresh = !monthlySummaries ||
+      (now - monthlySummaries.fetchedAt) >= 60 * 60 * 1000;
+
+    let didFetch = false;
+    for (let year = startYear; year <= endYear; year++) {
+      const yearStr = year.toString();
+      const needsYearFetch = !monthlySummaries?.byYear[yearStr];
+      
+      if (needsFullRefresh || needsYearFetch) {
+        const summaries = await fetchAndSummarizeYear(client, year);
+        await updateCachedYear(yearStr, summaries);
+        didFetch = true;
+      }
+    }
+
+    if (didFetch) {
+      monthlySummaries = await getCachedMonthlySummaries();
+    }
+
+    if (currentMonthCache && (now - currentMonthCache.fetchedAt) >= ACTIVITIES_FRESH_TTL) {
+      const recentActivityResult = await client.activities.listActivities({
+        oldest: '2020-01-01',
+        newest: getToday(),
+        limit: 1,
+      });
+      const latestActivity = recentActivityResult?.find(isRide);
+      const latestId = latestActivity?.id ?? '';
+
+      if (latestId !== currentMonthCache.latestActivityId) {
+        const currentMonth = getCurrentMonth();
+        const activities = await fetchActivitiesForMonth(client, currentMonth);
+        currentMonthCache = {
+          activities,
+          latestActivityId: latestId,
+          month: currentMonth,
+          fetchedAt: now,
+        };
+        await setCachedCurrentMonth(currentMonthCache);
+
+        const monthSummary = summarizeMonth(activities, currentMonth);
+        const year = new Date().getFullYear();
+        if (monthlySummaries?.byYear[year]) {
+          const monthIndex = new Date().getMonth();
+          const updatedYear = [...monthlySummaries.byYear[year]];
+          updatedYear[monthIndex] = monthSummary;
+          monthlySummaries.byYear[year] = updatedYear;
+          monthlySummaries.fetchedAt = now;
+          monthlySummaries.latestActivityId = latestId;
+          await import('@/lib/dashboard-cache').then(m => m.setCachedMonthlySummaries(monthlySummaries!));
+        }
+      }
+    }
+
+    if (!currentMonthCache) {
+      const currentMonth = getCurrentMonth();
+      const activities = await fetchActivitiesForMonth(client, currentMonth);
+      const latestRide = activities.reduce((latest: Activity | null, a) => {
+        if (!latest) return a;
+        if (!latest.start_date_local) return a;
+        if (!a.start_date_local) return latest;
+        return a.start_date_local > latest.start_date_local ? a : latest;
+      }, null as Activity | null);
+      currentMonthCache = {
+        activities,
+        latestActivityId: latestRide?.id ?? '',
+        month: currentMonth,
+        fetchedAt: now,
+      };
+      await setCachedCurrentMonth(currentMonthCache);
+    }
+
+    const { firstPartial, completeMonths, lastPartial } = getMonthBreakdown(startDate, endDate);
+
+    const monthsData: {
+      month: string;
+      distance: number;
+      elevation: number;
+      load: number;
+      movingTime: number;
+      activityCount: number;
+    }[] = [];
+
+    const addMonthStats = (monthStr: string, filter: RideFilter, start: string, end: string) => {
+      const [year, mon] = monthStr.split('-').map(Number);
+      const monthIndex = mon - 1;
+      const yearStr = year.toString();
+      let summary: MonthlySummary | null = null;
+
+      if (monthlySummaries?.byYear[yearStr]?.[monthIndex]) {
+        summary = monthlySummaries.byYear[yearStr][monthIndex];
+      }
+
+      if (!summary) return;
+
+      const stats = filter === 'indoor' ? summary.byType.indoor :
+                    filter === 'outdoor' ? summary.byType.outdoor :
+                    summary;
+
+      const date = new Date(year, mon - 1, 1);
+      const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+      monthsData.push({
+        month: label,
+        distance: stats.distance,
+        elevation: stats.elevation,
+        load: stats.load,
+        movingTime: stats.movingTime,
+        activityCount: stats.activityCount,
+      });
+    };
+
+    for (const monthStr of completeMonths) {
+      addMonthStats(monthStr, rideFilter, startDate, endDate);
+    }
+
+    if (firstPartial) {
+      const currentMonthStr = getCurrentMonth();
+      if (firstPartial === currentMonthStr) {
+        const filtered = currentMonthCache.activities.filter(a => {
+          const date = a.start_date_local?.slice(0, 10);
+          return date && date >= startDate && date <= endDate;
+        });
+        if (rideFilter !== 'all') {
+          const isIndoor = (t: string) => ['VirtualRide'].includes(t);
+          const filteredRides = rideFilter === 'indoor'
+            ? filtered.filter(a => isIndoor(a.type ?? ''))
+            : filtered.filter(a => !isIndoor(a.type ?? ''));
+          const distance = filteredRides.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
+          const elevation = filteredRides.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
+          const load = filteredRides.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
+          const movingTime = filteredRides.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const [year, mon] = firstPartial.split('-').map(Number);
+          const date = new Date(year, mon - 1, 1);
+          const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+          monthsData.unshift({
+            month: label,
+            distance: Math.round(distance * 10) / 10,
+            elevation: Math.round(elevation),
+            load: Math.round(load),
+            movingTime: Math.round(movingTime),
+            activityCount: filteredRides.length,
+          });
+        } else {
+          const distance = filtered.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
+          const elevation = filtered.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
+          const load = filtered.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
+          const movingTime = filtered.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const [year, mon] = firstPartial.split('-').map(Number);
+          const date = new Date(year, mon - 1, 1);
+          const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+          monthsData.unshift({
+            month: label,
+            distance: Math.round(distance * 10) / 10,
+            elevation: Math.round(elevation),
+            load: Math.round(load),
+            movingTime: Math.round(movingTime),
+            activityCount: filtered.length,
+          });
+        }
+      } else {
+        let partialCache = await getCachedPartialMonth(firstPartial);
+        if (!partialCache) {
+          const activities = await fetchActivitiesForMonth(client, firstPartial);
+          partialCache = { activities, month: firstPartial, fetchedAt: now };
+          await setCachedPartialMonth(firstPartial, partialCache);
+        }
+        const filtered = partialCache.activities.filter(a => {
+          const date = a.start_date_local?.slice(0, 10);
+          return date && date >= startDate && date <= endDate;
+        });
+        if (rideFilter !== 'all') {
+          const isIndoor = (t: string) => ['VirtualRide'].includes(t);
+          const filteredRides = rideFilter === 'indoor'
+            ? filtered.filter(a => isIndoor(a.type ?? ''))
+            : filtered.filter(a => !isIndoor(a.type ?? ''));
+          const distance = filteredRides.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
+          const elevation = filteredRides.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
+          const load = filteredRides.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
+          const movingTime = filteredRides.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const [year, mon] = firstPartial.split('-').map(Number);
+          const date = new Date(year, mon - 1, 1);
+          const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+          monthsData.unshift({
+            month: label,
+            distance: Math.round(distance * 10) / 10,
+            elevation: Math.round(elevation),
+            load: Math.round(load),
+            movingTime: Math.round(movingTime),
+            activityCount: filteredRides.length,
+          });
+        } else {
+          const distance = filtered.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
+          const elevation = filtered.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
+          const load = filtered.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
+          const movingTime = filtered.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const [year, mon] = firstPartial.split('-').map(Number);
+          const date = new Date(year, mon - 1, 1);
+          const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+          monthsData.unshift({
+            month: label,
+            distance: Math.round(distance * 10) / 10,
+            elevation: Math.round(elevation),
+            load: Math.round(load),
+            movingTime: Math.round(movingTime),
+            activityCount: filtered.length,
+          });
+        }
+      }
+    }
+
+    if (lastPartial && lastPartial !== firstPartial) {
+      const currentMonthStr = getCurrentMonth();
+      if (lastPartial === currentMonthStr) {
+        const filtered = currentMonthCache.activities.filter(a => {
+          const date = a.start_date_local?.slice(0, 10);
+          return date && date >= startDate && date <= endDate;
+        });
+        if (rideFilter !== 'all') {
+          const isIndoor = (t: string) => ['VirtualRide'].includes(t);
+          const filteredRides = rideFilter === 'indoor'
+            ? filtered.filter(a => isIndoor(a.type ?? ''))
+            : filtered.filter(a => !isIndoor(a.type ?? ''));
+          const distance = filteredRides.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
+          const elevation = filteredRides.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
+          const load = filteredRides.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
+          const movingTime = filteredRides.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const [year, mon] = lastPartial.split('-').map(Number);
+          const date = new Date(year, mon - 1, 1);
+          const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+          monthsData.push({
+            month: label,
+            distance: Math.round(distance * 10) / 10,
+            elevation: Math.round(elevation),
+            load: Math.round(load),
+            movingTime: Math.round(movingTime),
+            activityCount: filteredRides.length,
+          });
+        } else {
+          const distance = filtered.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
+          const elevation = filtered.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
+          const load = filtered.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
+          const movingTime = filtered.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const [year, mon] = lastPartial.split('-').map(Number);
+          const date = new Date(year, mon - 1, 1);
+          const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+          monthsData.push({
+            month: label,
+            distance: Math.round(distance * 10) / 10,
+            elevation: Math.round(elevation),
+            load: Math.round(load),
+            movingTime: Math.round(movingTime),
+            activityCount: filtered.length,
+          });
+        }
+      } else {
+        let partialCache = await getCachedPartialMonth(lastPartial);
+        if (!partialCache) {
+          const activities = await fetchActivitiesForMonth(client, lastPartial);
+          partialCache = { activities, month: lastPartial, fetchedAt: now };
+          await setCachedPartialMonth(lastPartial, partialCache);
+        }
+        const filtered = partialCache.activities.filter(a => {
+          const date = a.start_date_local?.slice(0, 10);
+          return date && date >= startDate && date <= endDate;
+        });
+        if (rideFilter !== 'all') {
+          const isIndoor = (t: string) => ['VirtualRide'].includes(t);
+          const filteredRides = rideFilter === 'indoor'
+            ? filtered.filter(a => isIndoor(a.type ?? ''))
+            : filtered.filter(a => !isIndoor(a.type ?? ''));
+          const distance = filteredRides.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
+          const elevation = filteredRides.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
+          const load = filteredRides.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
+          const movingTime = filteredRides.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const [year, mon] = lastPartial.split('-').map(Number);
+          const date = new Date(year, mon - 1, 1);
+          const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+          monthsData.push({
+            month: label,
+            distance: Math.round(distance * 10) / 10,
+            elevation: Math.round(elevation),
+            load: Math.round(load),
+            movingTime: Math.round(movingTime),
+            activityCount: filteredRides.length,
+          });
+        } else {
+          const distance = filtered.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
+          const elevation = filtered.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
+          const load = filtered.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
+          const movingTime = filtered.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const [year, mon] = lastPartial.split('-').map(Number);
+          const date = new Date(year, mon - 1, 1);
+          const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+          monthsData.push({
+            month: label,
+            distance: Math.round(distance * 10) / 10,
+            elevation: Math.round(elevation),
+            load: Math.round(load),
+            movingTime: Math.round(movingTime),
+            activityCount: filtered.length,
+          });
+        }
+      }
+    }
+
+    return NextResponse.json({ months: monthsData }, {
       headers: {
         'Cache-Control': 's-maxage=60, stale-while-revalidate=300',
       },

@@ -13,6 +13,26 @@ export interface PeriodStats {
   avgPower: number | null;
 }
 
+export interface MonthlySummaryBase {
+  distance: number;
+  elevation: number;
+  load: number;
+  movingTime: number;
+  calories: number;
+  avgPower: number | null;
+  activityCount: number;
+  zoneTime: number[];
+  hrZoneTime: number[];
+}
+
+export interface MonthlySummary extends MonthlySummaryBase {
+  month: string;
+  byType: {
+    indoor: MonthlySummaryBase;
+    outdoor: MonthlySummaryBase;
+  };
+}
+
 const RIDE_TYPES = ['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide'];
 const INDOOR_TYPES = ['VirtualRide'];
 const OUTDOOR_TYPES = ['Ride', 'GravelRide', 'MountainBikeRide', 'EBikeRide'];
@@ -85,16 +105,142 @@ export function getDateRange(period: string): { oldest: string; newest: string }
   }
 }
 
+export function getLatestRideActivity(activities: Activity[], rideFilter: RideFilter = 'all'): Activity | null {
+  const rides = filterRides(activities.filter(isRide), rideFilter);
+  if (rides.length === 0) return null;
+  
+  return rides.reduce((latest, activity) => {
+    if (!latest) return activity;
+    if (!latest.start_date_local) return activity;
+    if (!activity.start_date_local) return latest;
+    return activity.start_date_local > latest.start_date_local ? activity : latest;
+  }, null as Activity | null);
+}
+
+function computeStatsFromActivities(
+  activities: Activity[],
+  rideFilter: RideFilter
+): Omit<MonthlySummaryBase, 'activityCount'> & { activityCount: number } {
+  const filteredActivities = filterRides(activities, rideFilter);
+  
+  const totalDistance = filteredActivities.reduce(
+    (sum, a) => sum + (a.icu_distance || a.distance || 0),
+    0
+  );
+  const totalElevation = filteredActivities.reduce(
+    (sum, a) => sum + (a.total_elevation_gain || 0),
+    0
+  );
+  const totalLoad = filteredActivities.reduce(
+    (sum, a) => sum + (a.icu_training_load || 0),
+    0
+  );
+  const totalMovingTime = filteredActivities.reduce(
+    (sum, a) => sum + (a.moving_time || 0),
+    0
+  );
+  const totalCalories = filteredActivities.reduce(
+    (sum, a) => sum + (a.calories ?? 0),
+    0
+  );
+
+  const activitiesWithPower = filteredActivities.filter(a => a.icu_average_watts != null);
+  const totalWeightedPower = activitiesWithPower.reduce(
+    (sum, a) => sum + (a.icu_average_watts ?? 0) * (a.elapsed_time || a.moving_time || 0),
+    0
+  );
+  const totalPowerTime = activitiesWithPower.reduce(
+    (sum, a) => sum + (a.elapsed_time || a.moving_time || 0),
+    0
+  );
+  const avgPower = totalPowerTime > 0 ? Math.round(totalWeightedPower / totalPowerTime) : null;
+
+  const zoneTime = filteredActivities.reduce(
+    (acc, a) => {
+      const zones = calculateZoneTime(a);
+      return [
+        acc[0] + (zones[0] || 0),
+        acc[1] + (zones[1] || 0),
+        acc[2] + (zones[2] || 0),
+        acc[3] + (zones[3] || 0),
+        acc[4] + (zones[4] || 0),
+      ];
+    },
+    [0, 0, 0, 0, 0]
+  );
+
+  const hrZoneTime = filteredActivities.reduce(
+    (acc, a) => {
+      const zones = calculateHRZoneTime(a);
+      return [
+        acc[0] + (zones[0] || 0),
+        acc[1] + (zones[1] || 0),
+        acc[2] + (zones[2] || 0),
+        acc[3] + (zones[3] || 0),
+        acc[4] + (zones[4] || 0),
+      ];
+    },
+    [0, 0, 0, 0, 0]
+  );
+
+  return {
+    distance: Math.round(totalDistance / 1000 * 10) / 10,
+    elevation: Math.round(totalElevation),
+    load: Math.round(totalLoad),
+    movingTime: Math.round(totalMovingTime),
+    calories: Math.round(totalCalories),
+    avgPower,
+    activityCount: filteredActivities.length,
+    zoneTime,
+    hrZoneTime,
+  };
+}
+
+export function summarizeMonth(
+  activities: Activity[],
+  month: string,
+  rideFilter: RideFilter = 'all'
+): MonthlySummary {
+  const monthActivities = activities.filter(activity => {
+    const date = activity.start_date_local?.slice(0, 7);
+    return date === month;
+  });
+
+  const indoorActivities = monthActivities.filter(isIndoorRide);
+  const outdoorActivities = monthActivities.filter(isOutdoorRide);
+  const allActivities = monthActivities.filter(isRide);
+
+  const indoorStats = computeStatsFromActivities(indoorActivities, 'indoor');
+  const outdoorStats = computeStatsFromActivities(outdoorActivities, 'outdoor');
+  const combinedStats = computeStatsFromActivities(allActivities, rideFilter);
+
+  return {
+    month,
+    distance: combinedStats.distance,
+    elevation: combinedStats.elevation,
+    load: combinedStats.load,
+    movingTime: combinedStats.movingTime,
+    calories: combinedStats.calories,
+    avgPower: combinedStats.avgPower,
+    activityCount: combinedStats.activityCount,
+    zoneTime: combinedStats.zoneTime,
+    hrZoneTime: combinedStats.hrZoneTime,
+    byType: {
+      indoor: indoorStats,
+      outdoor: outdoorStats,
+    },
+  };
+}
+
 export function computeStatsForPeriod(
   activities: Activity[],
-  period: string,
+  startDate: string,
+  endDate: string,
   rideFilter: RideFilter = 'all'
 ): PeriodStats {
-  const { oldest, newest } = getDateRange(period);
-
   const byDate = activities.filter(activity => {
     const date = activity.start_date_local?.slice(0, 10);
-    return date && date >= oldest && date <= newest;
+    return date && date >= startDate && date <= endDate;
   }).filter(isRide);
 
   const filteredActivities = filterRides(byDate, rideFilter);
@@ -160,7 +306,7 @@ export function computeStatsForPeriod(
   );
 
   return {
-    period,
+    period: `${startDate} to ${endDate}`,
     distance: Math.round(totalDistance / 1000 * 10) / 10,
     elevation: Math.round(totalElevation),
     load: Math.round(totalLoad),
@@ -173,15 +319,110 @@ export function computeStatsForPeriod(
   };
 }
 
-export function getLatestRideActivity(activities: Activity[], rideFilter: RideFilter = 'all'): Activity | null {
-  const rides = filterRides(activities.filter(isRide), rideFilter);
-  if (rides.length === 0) return null;
-  
-  return rides.reduce((latest, activity) => {
-    if (!latest) return activity;
-    if (!latest.start_date_local) return activity;
-    if (!activity.start_date_local) return latest;
-    return activity.start_date_local > latest.start_date_local ? activity : latest;
-  }, null as Activity | null);
+export function combineMonthlyStats(
+  summaries: MonthlySummary[],
+  rideFilter: RideFilter
+): PeriodStats {
+  let distance = 0;
+  let elevation = 0;
+  let load = 0;
+  let movingTime = 0;
+  let calories = 0;
+  let activityCount = 0;
+  let avgPowerSum = 0;
+  let avgPowerCount = 0;
+  const zoneTime = [0, 0, 0, 0, 0];
+  const hrZoneTime = [0, 0, 0, 0, 0];
+
+  for (const summary of summaries) {
+    const stats = rideFilter === 'indoor' ? summary.byType.indoor :
+                  rideFilter === 'outdoor' ? summary.byType.outdoor :
+                  summary;
+
+    distance += stats.distance;
+    elevation += stats.elevation;
+    load += stats.load;
+    movingTime += stats.movingTime;
+    calories += stats.calories;
+    activityCount += stats.activityCount;
+    if (stats.avgPower != null) {
+      avgPowerSum += stats.avgPower * stats.activityCount;
+      avgPowerCount += stats.activityCount;
+    }
+    for (let i = 0; i < 5; i++) {
+      zoneTime[i] += stats.zoneTime[i];
+      hrZoneTime[i] += stats.hrZoneTime[i];
+    }
+  }
+
+  return {
+    period: 'combined',
+    distance: Math.round(distance * 10) / 10,
+    elevation: Math.round(elevation),
+    load: Math.round(load),
+    movingTime: Math.round(movingTime),
+    activityCount,
+    zoneTime: zoneTime.map(Math.round),
+    hrZoneTime: hrZoneTime.map(Math.round),
+    calories: Math.round(calories),
+    avgPower: avgPowerCount > 0 ? Math.round(avgPowerSum / avgPowerCount) : null,
+  };
 }
 
+export function getMonthBreakdown(
+  startDate: string,
+  endDate: string
+): {
+  firstPartial: string | null;
+  completeMonths: string[];
+  lastPartial: string | null;
+} {
+  const start = new Date(startDate + 'T00:00:00');
+  const end = new Date(endDate + 'T00:00:00');
+  const startYear = start.getFullYear();
+  const startMonth = start.getMonth();
+  const endYear = end.getFullYear();
+  const endMonth = end.getMonth();
+
+  const firstDayOfStartMonth = new Date(startYear, startMonth, 1);
+  const lastDayOfEndMonth = new Date(endYear, endMonth + 1, 0);
+
+  const isFirstPartial = start.getTime() !== firstDayOfStartMonth.getTime();
+  const isLastPartial = end.getTime() !== lastDayOfEndMonth.getTime();
+
+  const firstPartial = isFirstPartial ? `${startYear}-${String(startMonth + 1).padStart(2, '0')}` : null;
+  const lastPartial = isLastPartial ? `${endYear}-${String(endMonth + 1).padStart(2, '0')}` : null;
+
+  const completeMonths: string[] = [];
+  
+  let year = startYear;
+  let month = startMonth;
+
+  while (year < endYear || (year === endYear && month <= endMonth)) {
+    const isStartMonth = year === startYear && month === startMonth;
+    const isEndMonth = year === endYear && month === endMonth;
+    
+    if (isFirstPartial && isStartMonth) {
+      month++;
+      if (month > 11) {
+        month = 0;
+        year++;
+      }
+      continue;
+    }
+    
+    if (isLastPartial && isEndMonth) {
+      break;
+    }
+    
+    completeMonths.push(`${year}-${String(month + 1).padStart(2, '0')}`);
+    
+    month++;
+    if (month > 11) {
+      month = 0;
+      year++;
+    }
+  }
+
+  return { firstPartial, completeMonths, lastPartial };
+}
