@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useLayoutEffect, useCallback } from 'react';
 import { DayPicker } from 'react-day-picker';
 import { useDateRange, DatePreset } from './DateRangeContext';
 import 'react-day-picker/style.css';
@@ -21,6 +21,27 @@ export function DateRangeSelector() {
   const [customEnd, setCustomEnd] = useState(dateRange.endDate);
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
+  const startPickerRef = useRef<HTMLDivElement>(null);
+  const endPickerRef = useRef<HTMLDivElement>(null);
+
+  const applyOffset = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const overflow = rect.right - window.innerWidth + 16;
+    el.style.transform = overflow > 0 ? `translateX(${-overflow}px)` : '';
+  }, []);
+
+  useLayoutEffect(() => {
+    if (showStartPicker && startPickerRef.current) {
+      applyOffset(startPickerRef.current);
+    }
+  }, [showStartPicker, applyOffset]);
+
+  useLayoutEffect(() => {
+    if (showEndPicker && endPickerRef.current) {
+      applyOffset(endPickerRef.current);
+    }
+  }, [showEndPicker, applyOffset]);
 
   const handlePresetClick = (preset: DatePreset) => {
     if (preset === 'custom') {
@@ -96,7 +117,10 @@ export function DateRangeSelector() {
               {customStart}
             </button>
             {showStartPicker && (
-              <div className="absolute top-full left-0 z-10 mt-1 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700">
+              <div
+                ref={startPickerRef}
+                className="absolute top-full left-0 z-10 mt-1 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700"
+              >
                 <DayPicker
                   mode="single"
                   selected={new Date(customStart + 'T00:00:00')}
@@ -129,7 +153,10 @@ export function DateRangeSelector() {
               {customEnd}
             </button>
             {showEndPicker && (
-              <div className="absolute top-full left-0 z-10 mt-1 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700">
+              <div
+                ref={endPickerRef}
+                className="absolute top-full left-0 z-10 mt-1 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700"
+              >
                 <DayPicker
                   mode="single"
                   selected={new Date(customEnd + 'T00:00:00')}
