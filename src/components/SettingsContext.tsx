@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, ReactNode } from 'react';
 import type { RideFilter } from '@/lib/activity-stats';
 
 type UnitSystem = 'metric' | 'imperial';
@@ -16,26 +16,27 @@ const SettingsContext = createContext<SettingsContextType | undefined>(undefined
 
 const STORAGE_KEY = 'bike-dashboard-settings';
 
-export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [unitSystem, setUnitSystemState] = useState<UnitSystem>('metric');
-  const [rideFilter, setRideFilterState] = useState<RideFilter>('all');
-
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        if (parsed.unitSystem) {
-          setUnitSystemState(parsed.unitSystem);
-        }
-        if (parsed.rideFilter) {
-          setRideFilterState(parsed.rideFilter);
-        }
-      } catch {
-        // ignore parse errors
-      }
+function getStoredSettings() {
+  if (typeof window === 'undefined') {
+    return { unitSystem: 'metric' as UnitSystem, rideFilter: 'all' as RideFilter };
+  }
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored);
+      return {
+        unitSystem: (parsed.unitSystem as UnitSystem) || 'metric',
+        rideFilter: (parsed.rideFilter as RideFilter) || 'all',
+      };
+    } catch {
     }
-  }, []);
+  }
+  return { unitSystem: 'metric' as UnitSystem, rideFilter: 'all' as RideFilter };
+}
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const [unitSystem, setUnitSystemState] = useState<UnitSystem>(() => getStoredSettings().unitSystem);
+  const [rideFilter, setRideFilterState] = useState<RideFilter>(() => getStoredSettings().rideFilter);
 
   const setUnitSystem = (system: UnitSystem) => {
     setUnitSystemState(system);

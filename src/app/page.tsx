@@ -68,12 +68,12 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
+    let mounted = true;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000);
 
     async function fetchData() {
       try {
-        setLoading(true);
         const res = await fetch(
           `/api/dashboard?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}&filter=${rideFilter}`,
           { signal: controller.signal }
@@ -81,22 +81,23 @@ export default function Dashboard() {
         clearTimeout(timeoutId);
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch data`);
         const json = await res.json();
-        setData(json);
-        setError(null);
+        if (mounted) {
+          setData(json);
+          setError(null);
+        }
       } catch (err) {
         clearTimeout(timeoutId);
-        if (err instanceof Error && err.name === 'AbortError') {
-          setError('Request timed out. Please try again.');
-        } else {
-          setError(err instanceof Error ? err.message : 'Unknown error');
-        }
+        if (!mounted || (err instanceof Error && err.name === 'AbortError')) return;
+        setError(err instanceof Error ? err.message : 'Unknown error');
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     }
+    setLoading(true);
     fetchData();
 
     return () => {
+      mounted = false;
       clearTimeout(timeoutId);
       controller.abort();
     };

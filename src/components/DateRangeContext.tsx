@@ -66,34 +66,35 @@ export function getDateRangeForPreset(preset: DatePreset): DateRange {
   }
 }
 
+function getInitialDateRange(): DateRange {
+  if (typeof window === 'undefined') {
+    return getDateRangeForPreset('week');
+  }
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored) as DateRange;
+      if (parsed.preset === 'custom') {
+        const start = new Date(parsed.startDate + 'T00:00:00');
+        const end = new Date(parsed.endDate + 'T00:00:00');
+        const now = new Date();
+        now.setHours(23, 59, 59, 999);
+        if (start <= end && end <= now) {
+          return parsed;
+        }
+      } else {
+        return getDateRangeForPreset(parsed.preset);
+      }
+    } catch {
+    }
+  }
+  return getDateRangeForPreset('week');
+}
+
 const DateRangeContext = createContext<DateRangeContextType | null>(null);
 
 export function DateRangeProvider({ children }: { children: ReactNode }) {
-  const [dateRange, setDateRange] = useState<DateRange>(() => getDateRangeForPreset('week'));
-
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored) as DateRange;
-        if (parsed.preset === 'custom') {
-          const start = new Date(parsed.startDate + 'T00:00:00');
-          const end = new Date(parsed.endDate + 'T00:00:00');
-          const now = new Date();
-          now.setHours(23, 59, 59, 999);
-          if (start <= end && end <= now) {
-            setDateRange(parsed);
-            return;
-          }
-        } else {
-          setDateRange(getDateRangeForPreset(parsed.preset));
-          return;
-        }
-      } catch {
-      }
-    }
-    setDateRange(getDateRangeForPreset('week'));
-  }, []);
+  const [dateRange, setDateRange] = useState<DateRange>(getInitialDateRange);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dateRange));
