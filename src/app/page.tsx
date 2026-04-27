@@ -142,9 +142,9 @@ export default function Dashboard() {
   const isImperial = unitSystem === 'imperial';
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 overflow-x-hidden">
       <div className="max-w-6xl mx-auto px-4 py-8">
-        <header className="mb-8 flex items-center justify-between">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">
               Cyclepoop
