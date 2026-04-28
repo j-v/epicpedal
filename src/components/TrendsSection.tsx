@@ -158,6 +158,10 @@ export function TrendsSection({ filter = 'all', startDate, endDate, preset }: Tr
     month: m.month,
     value: isImperial ? Math.round(m.elevation * 3.28084) : m.elevation,
   }));
+  const ridesData = data.months.map(m => ({
+    month: m.month,
+    value: m.activityCount,
+  }));
 
   const subtitle = getTrendsSubtitle(preset, startDate, endDate);
 
@@ -197,6 +201,14 @@ export function TrendsSection({ filter = 'all', startDate, endDate, preset }: Tr
           color="#0ea5e9"
           label="Elevation"
           unit={isImperial ? 'ft' : 'm'}
+          subtitle={subtitle}
+        />
+        <TrendChart
+          data={ridesData}
+          dataKey="value"
+          color="#f43f5e"
+          label="Rides"
+          unit="rides"
           subtitle={subtitle}
         />
       </div>
