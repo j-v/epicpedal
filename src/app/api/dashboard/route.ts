@@ -277,6 +277,9 @@ export async function GET(request: Request) {
           stats.zoneTime[i] += partialStats.zoneTime[i];
           stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
         }
+        for (let i = 0; i < 7; i++) {
+          stats.combinedZoneTime[i] += partialStats.combinedZoneTime[i];
+        }
         if (partialStats.avgPower != null) {
           if (stats.avgPower != null) {
             stats.avgPower = Math.round((stats.avgPower + partialStats.avgPower) / 2);
@@ -306,6 +309,9 @@ export async function GET(request: Request) {
         for (let i = 0; i < 5; i++) {
           stats.zoneTime[i] += partialStats.zoneTime[i];
           stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
+        }
+        for (let i = 0; i < 7; i++) {
+          stats.combinedZoneTime[i] += partialStats.combinedZoneTime[i];
         }
         if (partialStats.avgPower != null) {
           if (stats.avgPower != null) {
@@ -339,6 +345,9 @@ export async function GET(request: Request) {
           stats.zoneTime[i] += partialStats.zoneTime[i];
           stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
         }
+        for (let i = 0; i < 7; i++) {
+          stats.combinedZoneTime[i] += partialStats.combinedZoneTime[i];
+        }
         if (partialStats.avgPower != null) {
           if (stats.avgPower != null) {
             stats.avgPower = Math.round((stats.avgPower + partialStats.avgPower) / 2);
@@ -368,6 +377,9 @@ export async function GET(request: Request) {
         for (let i = 0; i < 5; i++) {
           stats.zoneTime[i] += partialStats.zoneTime[i];
           stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
+        }
+        for (let i = 0; i < 7; i++) {
+          stats.combinedZoneTime[i] += partialStats.combinedZoneTime[i];
         }
         if (partialStats.avgPower != null) {
           if (stats.avgPower != null) {

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { TrendChart } from '@/components/TrendChart';
+import { CombinedZoneTrendChart } from '@/components/CombinedZoneTrendChart';
 import { useSettings } from '@/components/SettingsContext';
 import { DatePreset } from '@/components/DateRangeContext';
 
@@ -12,6 +13,7 @@ interface MonthlyStats {
   load: number;
   movingTime: number;
   activityCount: number;
+  combinedZoneTime: number[];
 }
 
 interface TrendsData {
@@ -211,6 +213,9 @@ export function TrendsSection({ filter = 'all', startDate, endDate, preset }: Tr
           unit="rides"
           subtitle={subtitle}
         />
+      </div>
+      <div className="mt-6">
+        <CombinedZoneTrendChart data={data.months} />
       </div>
     </section>
   );

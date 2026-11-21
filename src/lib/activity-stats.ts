@@ -9,6 +9,7 @@ export interface PeriodStats {
   activityCount: number;
   zoneTime: number[];
   hrZoneTime: number[];
+  combinedZoneTime: number[];
   calories: number;
   avgPower: number | null;
 }
@@ -23,6 +24,7 @@ export interface MonthlySummaryBase {
   activityCount: number;
   zoneTime: number[];
   hrZoneTime: number[];
+  combinedZoneTime: number[];
 }
 
 export interface MonthlySummary extends MonthlySummaryBase {
@@ -57,12 +59,28 @@ export function filterRides(activities: Activity[], filter: RideFilter): Activit
   return activities;
 }
 
+export function padTo7Zones(zoneData: number[]): number[] {
+  const padded = Array(7).fill(0);
+  for (let i = 0; i < Math.min(zoneData.length, 7); i++) {
+    padded[i] = zoneData[i];
+  }
+  return padded;
+}
+
 export function calculateZoneTime(activity: Activity): number[] {
   const zoneTimes = activity.icu_zone_times;
   if (zoneTimes && zoneTimes.length > 0) {
     return zoneTimes.slice(0, 5).map(z => z.secs || 0);
   }
   return [0, 0, 0, 0, 0];
+}
+
+export function calculateCombinedZoneTime(activity: Activity): number[] {
+  const zoneTimes = activity.icu_zone_times;
+  if (zoneTimes && zoneTimes.length > 0) {
+    return padTo7Zones(zoneTimes.map(z => z.secs || 0));
+  }
+  return [0, 0, 0, 0, 0, 0, 0];
 }
 
 export function calculateHRZoneTime(activity: Activity): number[] {
@@ -183,6 +201,22 @@ function computeStatsFromActivities(
     [0, 0, 0, 0, 0]
   );
 
+  const combinedZoneTime = filteredActivities.reduce(
+    (acc, a) => {
+      const zones = calculateCombinedZoneTime(a);
+      return [
+        acc[0] + (zones[0] || 0),
+        acc[1] + (zones[1] || 0),
+        acc[2] + (zones[2] || 0),
+        acc[3] + (zones[3] || 0),
+        acc[4] + (zones[4] || 0),
+        acc[5] + (zones[5] || 0),
+        acc[6] + (zones[6] || 0),
+      ];
+    },
+    [0, 0, 0, 0, 0, 0, 0]
+  );
+
   return {
     distance: Math.round(totalDistance / 1000 * 10) / 10,
     elevation: Math.round(totalElevation),
@@ -193,6 +227,7 @@ function computeStatsFromActivities(
     activityCount: filteredActivities.length,
     zoneTime,
     hrZoneTime,
+    combinedZoneTime,
   };
 }
 
@@ -225,6 +260,7 @@ export function summarizeMonth(
     activityCount: combinedStats.activityCount,
     zoneTime: combinedStats.zoneTime,
     hrZoneTime: combinedStats.hrZoneTime,
+    combinedZoneTime: combinedStats.combinedZoneTime,
     byType: {
       indoor: indoorStats,
       outdoor: outdoorStats,
@@ -305,6 +341,22 @@ export function computeStatsForPeriod(
     [0, 0, 0, 0, 0]
   );
 
+  const combinedZoneTime = filteredActivities.reduce(
+    (acc, a) => {
+      const zones = calculateCombinedZoneTime(a);
+      return [
+        acc[0] + (zones[0] || 0),
+        acc[1] + (zones[1] || 0),
+        acc[2] + (zones[2] || 0),
+        acc[3] + (zones[3] || 0),
+        acc[4] + (zones[4] || 0),
+        acc[5] + (zones[5] || 0),
+        acc[6] + (zones[6] || 0),
+      ];
+    },
+    [0, 0, 0, 0, 0, 0, 0]
+  );
+
   return {
     period: `${startDate} to ${endDate}`,
     distance: Math.round(totalDistance / 1000 * 10) / 10,
@@ -314,6 +366,7 @@ export function computeStatsForPeriod(
     activityCount: filteredActivities.length,
     zoneTime,
     hrZoneTime,
+    combinedZoneTime,
     calories: Math.round(totalCalories),
     avgPower,
   };
@@ -333,6 +386,7 @@ export function combineMonthlyStats(
   let avgPowerCount = 0;
   const zoneTime = [0, 0, 0, 0, 0];
   const hrZoneTime = [0, 0, 0, 0, 0];
+  const combinedZoneTime = [0, 0, 0, 0, 0, 0, 0];
 
   for (const summary of summaries) {
     const stats = rideFilter === 'indoor' ? summary.byType.indoor :
@@ -353,6 +407,9 @@ export function combineMonthlyStats(
       zoneTime[i] += stats.zoneTime[i];
       hrZoneTime[i] += stats.hrZoneTime[i];
     }
+    for (let i = 0; i < 7; i++) {
+      combinedZoneTime[i] += stats.combinedZoneTime[i];
+    }
   }
 
   return {
@@ -364,6 +421,7 @@ export function combineMonthlyStats(
     activityCount,
     zoneTime: zoneTime.map(Math.round),
     hrZoneTime: hrZoneTime.map(Math.round),
+    combinedZoneTime: combinedZoneTime.map(Math.round),
     calories: Math.round(calories),
     avgPower: avgPowerCount > 0 ? Math.round(avgPowerSum / avgPowerCount) : null,
   };

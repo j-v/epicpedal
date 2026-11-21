@@ -14,6 +14,7 @@ import {
   summarizeMonth,
   getMonthBreakdown,
   isRide,
+  calculateCombinedZoneTime,
   type RideFilter,
   type MonthlySummary,
 } from '@/lib/activity-stats';
@@ -55,6 +56,16 @@ async function fetchAndSummarizeYear(
     fields: ACTIVITY_FIELDS,
   });
   const activities = (result ?? []).filter(isRide);
+
+  const noZoneRides = activities.filter(a => (a.moving_time || 0) > 0 && (!a.icu_zone_times || a.icu_zone_times.length === 0));
+  if (noZoneRides.length > 0) {
+    console.warn(`[DIAG] ${noZoneRides.length} rides in ${year} have moving_time > 0 but empty icu_zone_times:`);
+    for (const r of noZoneRides.slice(0, 20)) {
+      console.warn(`  [DIAG]   "${r.name}" (${r.type}) ${r.start_date_local} moving_time=${r.moving_time}s has_power=${r.icu_average_watts != null} type=${r.type}`);
+    }
+    if (noZoneRides.length > 20) console.warn(`  [DIAG]   ... and ${noZoneRides.length - 20} more`);
+  }
+
   const summaries: MonthlySummary[] = [];
   for (let mon = 0; mon < 12; mon++) {
     const monthStr = `${year}-${String(mon + 1).padStart(2, '0')}`;
@@ -193,6 +204,7 @@ export async function GET(request: Request) {
       load: number;
       movingTime: number;
       activityCount: number;
+      combinedZoneTime: number[];
     }[] = [];
 
     const addMonthStats = (monthStr: string, filter: RideFilter, start: string, end: string) => {
@@ -221,6 +233,7 @@ export async function GET(request: Request) {
         load: stats.load,
         movingTime: stats.movingTime,
         activityCount: stats.activityCount,
+        combinedZoneTime: stats.combinedZoneTime || [0, 0, 0, 0, 0, 0, 0],
       });
     };
 
@@ -244,6 +257,14 @@ export async function GET(request: Request) {
           const elevation = filteredRides.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
           const load = filteredRides.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
           const movingTime = filteredRides.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const combinedZoneTime = filteredRides.reduce(
+            (acc, a) => {
+              const zones = calculateCombinedZoneTime(a);
+              for (let i = 0; i < 7; i++) acc[i] += zones[i] || 0;
+              return acc;
+            },
+            [0, 0, 0, 0, 0, 0, 0]
+          );
           const [year, mon] = firstPartial.split('-').map(Number);
           const date = new Date(year, mon - 1, 1);
           const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -254,12 +275,21 @@ export async function GET(request: Request) {
             load: Math.round(load),
             movingTime: Math.round(movingTime),
             activityCount: filteredRides.length,
+            combinedZoneTime,
           });
         } else {
           const distance = filtered.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
           const elevation = filtered.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
           const load = filtered.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
           const movingTime = filtered.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const combinedZoneTime = filtered.reduce(
+            (acc, a) => {
+              const zones = calculateCombinedZoneTime(a);
+              for (let i = 0; i < 7; i++) acc[i] += zones[i] || 0;
+              return acc;
+            },
+            [0, 0, 0, 0, 0, 0, 0]
+          );
           const [year, mon] = firstPartial.split('-').map(Number);
           const date = new Date(year, mon - 1, 1);
           const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -270,6 +300,7 @@ export async function GET(request: Request) {
             load: Math.round(load),
             movingTime: Math.round(movingTime),
             activityCount: filtered.length,
+            combinedZoneTime,
           });
         }
       } else {
@@ -292,6 +323,14 @@ export async function GET(request: Request) {
           const elevation = filteredRides.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
           const load = filteredRides.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
           const movingTime = filteredRides.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const combinedZoneTime = filteredRides.reduce(
+            (acc, a) => {
+              const zones = calculateCombinedZoneTime(a);
+              for (let i = 0; i < 7; i++) acc[i] += zones[i] || 0;
+              return acc;
+            },
+            [0, 0, 0, 0, 0, 0, 0]
+          );
           const [year, mon] = firstPartial.split('-').map(Number);
           const date = new Date(year, mon - 1, 1);
           const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -302,12 +341,21 @@ export async function GET(request: Request) {
             load: Math.round(load),
             movingTime: Math.round(movingTime),
             activityCount: filteredRides.length,
+            combinedZoneTime,
           });
         } else {
           const distance = filtered.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
           const elevation = filtered.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
           const load = filtered.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
           const movingTime = filtered.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const combinedZoneTime = filtered.reduce(
+            (acc, a) => {
+              const zones = calculateCombinedZoneTime(a);
+              for (let i = 0; i < 7; i++) acc[i] += zones[i] || 0;
+              return acc;
+            },
+            [0, 0, 0, 0, 0, 0, 0]
+          );
           const [year, mon] = firstPartial.split('-').map(Number);
           const date = new Date(year, mon - 1, 1);
           const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -318,6 +366,7 @@ export async function GET(request: Request) {
             load: Math.round(load),
             movingTime: Math.round(movingTime),
             activityCount: filtered.length,
+            combinedZoneTime,
           });
         }
       }
@@ -339,6 +388,14 @@ export async function GET(request: Request) {
           const elevation = filteredRides.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
           const load = filteredRides.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
           const movingTime = filteredRides.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const combinedZoneTime = filteredRides.reduce(
+            (acc, a) => {
+              const zones = calculateCombinedZoneTime(a);
+              for (let i = 0; i < 7; i++) acc[i] += zones[i] || 0;
+              return acc;
+            },
+            [0, 0, 0, 0, 0, 0, 0]
+          );
           const [year, mon] = lastPartial.split('-').map(Number);
           const date = new Date(year, mon - 1, 1);
           const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -349,12 +406,21 @@ export async function GET(request: Request) {
             load: Math.round(load),
             movingTime: Math.round(movingTime),
             activityCount: filteredRides.length,
+            combinedZoneTime,
           });
         } else {
           const distance = filtered.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
           const elevation = filtered.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
           const load = filtered.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
           const movingTime = filtered.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const combinedZoneTime = filtered.reduce(
+            (acc, a) => {
+              const zones = calculateCombinedZoneTime(a);
+              for (let i = 0; i < 7; i++) acc[i] += zones[i] || 0;
+              return acc;
+            },
+            [0, 0, 0, 0, 0, 0, 0]
+          );
           const [year, mon] = lastPartial.split('-').map(Number);
           const date = new Date(year, mon - 1, 1);
           const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -365,6 +431,7 @@ export async function GET(request: Request) {
             load: Math.round(load),
             movingTime: Math.round(movingTime),
             activityCount: filtered.length,
+            combinedZoneTime,
           });
         }
       } else {
@@ -387,6 +454,14 @@ export async function GET(request: Request) {
           const elevation = filteredRides.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
           const load = filteredRides.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
           const movingTime = filteredRides.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const combinedZoneTime = filteredRides.reduce(
+            (acc, a) => {
+              const zones = calculateCombinedZoneTime(a);
+              for (let i = 0; i < 7; i++) acc[i] += zones[i] || 0;
+              return acc;
+            },
+            [0, 0, 0, 0, 0, 0, 0]
+          );
           const [year, mon] = lastPartial.split('-').map(Number);
           const date = new Date(year, mon - 1, 1);
           const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -397,12 +472,21 @@ export async function GET(request: Request) {
             load: Math.round(load),
             movingTime: Math.round(movingTime),
             activityCount: filteredRides.length,
+            combinedZoneTime,
           });
         } else {
           const distance = filtered.reduce((sum, a) => sum + (a.icu_distance || a.distance || 0), 0) / 1000;
           const elevation = filtered.reduce((sum, a) => sum + (a.total_elevation_gain || 0), 0);
           const load = filtered.reduce((sum, a) => sum + (a.icu_training_load || 0), 0);
           const movingTime = filtered.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+          const combinedZoneTime = filtered.reduce(
+            (acc, a) => {
+              const zones = calculateCombinedZoneTime(a);
+              for (let i = 0; i < 7; i++) acc[i] += zones[i] || 0;
+              return acc;
+            },
+            [0, 0, 0, 0, 0, 0, 0]
+          );
           const [year, mon] = lastPartial.split('-').map(Number);
           const date = new Date(year, mon - 1, 1);
           const label = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -413,9 +497,16 @@ export async function GET(request: Request) {
             load: Math.round(load),
             movingTime: Math.round(movingTime),
             activityCount: filtered.length,
+            combinedZoneTime,
           });
         }
       }
+    }
+
+    for (const m of monthsData) {
+      const totalZoneSecs = m.combinedZoneTime.reduce((s: number, t: number) => s + (t || 0), 0);
+      const ratio = m.movingTime > 0 ? Math.round(totalZoneSecs / m.movingTime * 100) : 0;
+      console.log(`[DIAG] ${m.month}: zoneTime=${Math.round(totalZoneSecs / 60)}min movingTime=${Math.round(m.movingTime / 60)}min coverage=${ratio}% activities=${m.activityCount}`);
     }
 
     return NextResponse.json({ months: monthsData }, {
