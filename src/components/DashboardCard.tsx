@@ -125,9 +125,18 @@ interface ZoneChartProps {
   title?: string;
 }
 
+const ZONE_COLORS = [
+  '#9ca3af', // Z1
+  '#3b82f6', // Z2
+  '#22c55e', // Z3
+  '#eab308', // Z4
+  '#f97316', // Z5
+  '#ef4444', // Z6
+  '#991b1b', // Z7
+];
+
 export function ZoneChart({ zoneTime, title = 'Time in Zones' }: ZoneChartProps) {
   const totalSeconds = zoneTime.reduce((sum, t) => sum + t, 0);
-  const zones = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
 
   const formatTime = (seconds: number) => {
     const hours = Math.floor(seconds / 3600);
@@ -151,10 +160,10 @@ export function ZoneChart({ zoneTime, title = 'Time in Zones' }: ZoneChartProps)
               </div>
               <div
                 className="w-full rounded-t transition-all"
-                style={{ height: `${Math.max(percentage, 2)}%`, minHeight: '2px', backgroundColor: ['#64748b', '#22c55e', '#eab308', '#f97316', '#ef4444'][i] }}
+                style={{ height: `${Math.max(percentage, 2)}%`, minHeight: '2px', backgroundColor: ZONE_COLORS[i % ZONE_COLORS.length] }}
               />
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                {zones[i]}
+                {`Z${i + 1}`}
               </span>
             </div>
           );

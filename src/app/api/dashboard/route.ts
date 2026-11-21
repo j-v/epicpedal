@@ -11,8 +11,6 @@ import {
   setCachedWellness,
   updateCachedYear,
   invalidateCache,
-  type MonthlySummariesCache,
-  type CurrentMonthCache,
 } from '@/lib/dashboard-cache';
 import {
   summarizeMonth,
@@ -163,7 +161,6 @@ export async function GET(request: Request) {
     const now = Date.now();
     const client = createClient();
     const today = getToday();
-    const wellnessAvailable = endDate >= today;
 
     if (forceRefresh) {
       await invalidateCache();
@@ -256,7 +253,6 @@ export async function GET(request: Request) {
     const stats = combineMonthlyStats(completeSummaries, rideFilter);
 
     if (firstPartial) {
-      const [year, mon] = firstPartial.split('-').map(Number);
       const currentMonthStr = getCurrentMonth();
       const isCurrentMonth = firstPartial === currentMonthStr;
 
@@ -273,20 +269,18 @@ export async function GET(request: Request) {
         stats.movingTime += partialStats.movingTime;
         stats.calories += partialStats.calories;
         stats.activityCount += partialStats.activityCount;
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 7; i++) {
           stats.zoneTime[i] += partialStats.zoneTime[i];
           stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
         }
         for (let i = 0; i < 7; i++) {
           stats.combinedZoneTime[i] += partialStats.combinedZoneTime[i];
         }
-        if (partialStats.avgPower != null) {
-          if (stats.avgPower != null) {
-            stats.avgPower = Math.round((stats.avgPower + partialStats.avgPower) / 2);
-          } else {
-            stats.avgPower = partialStats.avgPower;
-          }
-        }
+        stats.powerTimeSum += partialStats.powerTimeSum;
+        stats.weightedPowerSum += partialStats.weightedPowerSum;
+        stats.avgPower = stats.powerTimeSum > 0
+          ? Math.round(stats.weightedPowerSum / stats.powerTimeSum)
+          : null;
       } else {
         let partialCache = await getCachedPartialMonth(firstPartial);
         if (!partialCache) {
@@ -306,25 +300,22 @@ export async function GET(request: Request) {
         stats.movingTime += partialStats.movingTime;
         stats.calories += partialStats.calories;
         stats.activityCount += partialStats.activityCount;
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 7; i++) {
           stats.zoneTime[i] += partialStats.zoneTime[i];
           stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
         }
         for (let i = 0; i < 7; i++) {
           stats.combinedZoneTime[i] += partialStats.combinedZoneTime[i];
         }
-        if (partialStats.avgPower != null) {
-          if (stats.avgPower != null) {
-            stats.avgPower = Math.round((stats.avgPower + partialStats.avgPower) / 2);
-          } else {
-            stats.avgPower = partialStats.avgPower;
-          }
-        }
+        stats.powerTimeSum += partialStats.powerTimeSum;
+        stats.weightedPowerSum += partialStats.weightedPowerSum;
+        stats.avgPower = stats.powerTimeSum > 0
+          ? Math.round(stats.weightedPowerSum / stats.powerTimeSum)
+          : null;
       }
     }
 
     if (lastPartial && lastPartial !== firstPartial) {
-      const [year, mon] = lastPartial.split('-').map(Number);
       const currentMonthStr = getCurrentMonth();
       const isCurrentMonth = lastPartial === currentMonthStr;
 
@@ -341,20 +332,18 @@ export async function GET(request: Request) {
         stats.movingTime += partialStats.movingTime;
         stats.calories += partialStats.calories;
         stats.activityCount += partialStats.activityCount;
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 7; i++) {
           stats.zoneTime[i] += partialStats.zoneTime[i];
           stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
         }
         for (let i = 0; i < 7; i++) {
           stats.combinedZoneTime[i] += partialStats.combinedZoneTime[i];
         }
-        if (partialStats.avgPower != null) {
-          if (stats.avgPower != null) {
-            stats.avgPower = Math.round((stats.avgPower + partialStats.avgPower) / 2);
-          } else {
-            stats.avgPower = partialStats.avgPower;
-          }
-        }
+        stats.powerTimeSum += partialStats.powerTimeSum;
+        stats.weightedPowerSum += partialStats.weightedPowerSum;
+        stats.avgPower = stats.powerTimeSum > 0
+          ? Math.round(stats.weightedPowerSum / stats.powerTimeSum)
+          : null;
       } else {
         let partialCache = await getCachedPartialMonth(lastPartial);
         if (!partialCache) {
@@ -374,32 +363,30 @@ export async function GET(request: Request) {
         stats.movingTime += partialStats.movingTime;
         stats.calories += partialStats.calories;
         stats.activityCount += partialStats.activityCount;
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 7; i++) {
           stats.zoneTime[i] += partialStats.zoneTime[i];
           stats.hrZoneTime[i] += partialStats.hrZoneTime[i];
         }
         for (let i = 0; i < 7; i++) {
           stats.combinedZoneTime[i] += partialStats.combinedZoneTime[i];
         }
-        if (partialStats.avgPower != null) {
-          if (stats.avgPower != null) {
-            stats.avgPower = Math.round((stats.avgPower + partialStats.avgPower) / 2);
-          } else {
-            stats.avgPower = partialStats.avgPower;
-          }
-        }
+        stats.powerTimeSum += partialStats.powerTimeSum;
+        stats.weightedPowerSum += partialStats.weightedPowerSum;
+        stats.avgPower = stats.powerTimeSum > 0
+          ? Math.round(stats.weightedPowerSum / stats.powerTimeSum)
+          : null;
       }
     }
 
-    let wellness = { ctl: null as number | null, atl: null as number | null, tsb: null as number | null };
-    if (wellnessAvailable) {
-      const cachedWellness = await getCachedWellness();
-      if (!cachedWellness || (now - cachedWellness.fetchedAt) >= WELLNESS_STALE_TTL) {
-        wellness = await fetchTodayWellness(client);
-        await setCachedWellness({ ...wellness, fetchedAt: now });
-      } else {
-        wellness = cachedWellness;
-      }
+    // Wellness (CTL/ATL/TSB) always reflects the current day,
+    // regardless of the selected date range.
+    let wellness: { ctl: number | null; atl: number | null; tsb: number | null };
+    const cachedWellness = await getCachedWellness();
+    if (cachedWellness && (now - cachedWellness.fetchedAt) < WELLNESS_STALE_TTL) {
+      wellness = { ctl: cachedWellness.ctl, atl: cachedWellness.atl, tsb: cachedWellness.tsb };
+    } else {
+      wellness = await fetchTodayWellness(client);
+      await setCachedWellness({ ...wellness, fetchedAt: now });
     }
 
     const latestRide = getLatestRideActivity(currentMonthCache.activities, rideFilter);
@@ -407,9 +394,8 @@ export async function GET(request: Request) {
     const periodLabel = getPeriodLabel(startDate, endDate);
 
     const responseBody = {
-      stats: { ...stats, period: periodLabel },
-      wellness: wellnessAvailable ? wellness : null,
-      wellnessAvailable,
+      stats,
+      wellness,
       latestActivity: latestRide?.id ? {
         id: latestRide.id ?? '',
         name: latestRide.name ?? 'Unknown Activity',

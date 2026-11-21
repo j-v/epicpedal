@@ -1,43 +1,33 @@
 import type { Activity } from 'intervals-icu';
 
-export interface PeriodStats {
-  period: string;
-  distance: number;
-  elevation: number;
-  load: number;
-  movingTime: number;
-  activityCount: number;
-  zoneTime: number[];
-  hrZoneTime: number[];
-  combinedZoneTime: number[];
+// Base stats shape shared by everything: cached monthly summaries,
+// per-type breakdowns, and the period stats returned by the API.
+export interface ActivityStats {
+  distance: number;            // km
+  elevation: number;           // m
+  load: number;                // TSS
+  movingTime: number;          // seconds
   calories: number;
-  avgPower: number | null;
+  activityCount: number;
+  zoneTime: number[];          // 7 power zones (Z1–Z7), seconds
+  hrZoneTime: number[];        // 7 HR zones (Z1–Z7), seconds
+  combinedZoneTime: number[];  // 7 zones: power zones when available, HR zones otherwise
+  avgPower: number | null;     // moving-time-weighted mean over rides that have power
+  powerTimeSum: number;        // moving seconds on rides with power (avgPower denominator)
+  weightedPowerSum: number;    // sum of icu_average_watts * moving_time (avgPower numerator)
 }
 
-export interface MonthlySummaryBase {
-  distance: number;
-  elevation: number;
-  load: number;
-  movingTime: number;
-  calories: number;
-  avgPower: number | null;
-  activityCount: number;
-  zoneTime: number[];
-  hrZoneTime: number[];
-  combinedZoneTime: number[];
-}
-
-export interface MonthlySummary extends MonthlySummaryBase {
-  month: string;
+export interface MonthlySummary extends ActivityStats {
+  month: string; // "2026-04"
   byType: {
-    indoor: MonthlySummaryBase;
-    outdoor: MonthlySummaryBase;
+    indoor: ActivityStats;
+    outdoor: ActivityStats;
   };
 }
 
-const RIDE_TYPES = ['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide', 'EBikeRide'];
 const INDOOR_TYPES = ['VirtualRide'];
 const OUTDOOR_TYPES = ['Ride', 'GravelRide', 'MountainBikeRide', 'EBikeRide'];
+const RIDE_TYPES = [...INDOOR_TYPES, ...OUTDOOR_TYPES];
 
 export function isRide(activity: Activity): boolean {
   return RIDE_TYPES.includes(activity.type || '');
@@ -67,15 +57,10 @@ export function padTo7Zones(zoneData: number[]): number[] {
   return padded;
 }
 
-export function calculateZoneTime(activity: Activity): number[] {
-  const zoneTimes = activity.icu_zone_times;
-  if (zoneTimes && zoneTimes.length > 0) {
-    return zoneTimes.slice(0, 5).map(z => z.secs || 0);
-  }
-  return [0, 0, 0, 0, 0];
-}
-
-export function calculateCombinedZoneTime(activity: Activity): number[] {
+// power zones: maps z => z.secs, normalized to 7 zones (Z1–Z7)
+// icu_zone_times is ordered Z1..Z7 followed by an extra "SS" (sweet spot) bucket
+// that double-counts time already in Z2/Z3 — the 7-zone cap deliberately excludes it.
+export function calculatePowerZoneTime(activity: Activity): number[] {
   const zoneTimes = activity.icu_zone_times;
   if (zoneTimes && zoneTimes.length > 0) {
     return padTo7Zones(zoneTimes.map(z => z.secs || 0));
@@ -83,50 +68,34 @@ export function calculateCombinedZoneTime(activity: Activity): number[] {
   return [0, 0, 0, 0, 0, 0, 0];
 }
 
+// HR zones: NO mapping, normalized to 7 zones
+// (icu_hr_zone_times is number[], unlike icu_zone_times which is ZoneTime[] — don't "harmonize" these)
 export function calculateHRZoneTime(activity: Activity): number[] {
   const zoneTimes = activity.icu_hr_zone_times;
   if (zoneTimes && zoneTimes.length > 0) {
-    return zoneTimes.slice(0, 5);
+    return padTo7Zones(zoneTimes);
   }
-  return [0, 0, 0, 0, 0];
+  return [0, 0, 0, 0, 0, 0, 0];
 }
 
-export function getDateRange(period: string): { oldest: string; newest: string } {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const today = `${year}-${month}-${day}`;
-  const tomorrow = new Date(now.getTime() + 86400000);
-  const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-
-  switch (period) {
-    case 'day':
-      return { oldest: today, newest: today };
-    case 'week':
-      const dayOfWeek = now.getDay();
-      const daysToMonday = (dayOfWeek + 6) % 7;
-      const monday = new Date(now);
-      monday.setDate(monday.getDate() - daysToMonday);
-      const mondayStr = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
-      return { oldest: mondayStr, newest: today };
-    case 'month':
-      const monthStart = new Date(now);
-      monthStart.setDate(1);
-      const monthStartStr = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, '0')}-${String(monthStart.getDate()).padStart(2, '0')}`;
-      return { oldest: monthStartStr, newest: today };
-    case 'year':
-      const yearStart = `${year}-01-01`;
-      return { oldest: yearStart, newest: today };
-    default:
-      return { oldest: today, newest: today };
+// Hybrid zone distribution for the trends stacked chart: use the ride's power
+// zones when it has power data, otherwise fall back to its HR zones padded to 7.
+export function calculateCombinedZoneTime(activity: Activity): number[] {
+  const powerZones = activity.icu_zone_times;
+  if (powerZones && powerZones.length > 0) {
+    return padTo7Zones(powerZones.map(z => z.secs || 0));
   }
+  const hrZones = activity.icu_hr_zone_times;
+  if (hrZones && hrZones.length > 0) {
+    return padTo7Zones(hrZones);
+  }
+  return [0, 0, 0, 0, 0, 0, 0];
 }
 
 export function getLatestRideActivity(activities: Activity[], rideFilter: RideFilter = 'all'): Activity | null {
   const rides = filterRides(activities.filter(isRide), rideFilter);
   if (rides.length === 0) return null;
-  
+
   return rides.reduce((latest, activity) => {
     if (!latest) return activity;
     if (!latest.start_date_local) return activity;
@@ -135,87 +104,54 @@ export function getLatestRideActivity(activities: Activity[], rideFilter: RideFi
   }, null as Activity | null);
 }
 
-function computeStatsFromActivities(
+function accumulateZones(
   activities: Activity[],
-  rideFilter: RideFilter
-): Omit<MonthlySummaryBase, 'activityCount'> & { activityCount: number } {
-  const filteredActivities = filterRides(activities, rideFilter);
-  
-  const totalDistance = filteredActivities.reduce(
+  extract: (activity: Activity) => number[],
+  zoneCount: number
+): number[] {
+  return activities.reduce((acc, activity) => {
+    const zones = extract(activity);
+    for (let i = 0; i < zoneCount; i++) {
+      acc[i] += zones[i] || 0;
+    }
+    return acc;
+  }, Array(zoneCount).fill(0) as number[]);
+}
+
+// Core roll-up over an already-filtered list of activities.
+function computeStats(activities: Activity[]): ActivityStats {
+  const totalDistance = activities.reduce(
     (sum, a) => sum + (a.icu_distance || a.distance || 0),
     0
   );
-  const totalElevation = filteredActivities.reduce(
+  const totalElevation = activities.reduce(
     (sum, a) => sum + (a.total_elevation_gain || 0),
     0
   );
-  const totalLoad = filteredActivities.reduce(
+  const totalLoad = activities.reduce(
     (sum, a) => sum + (a.icu_training_load || 0),
     0
   );
-  const totalMovingTime = filteredActivities.reduce(
+  const totalMovingTime = activities.reduce(
     (sum, a) => sum + (a.moving_time || 0),
     0
   );
-  const totalCalories = filteredActivities.reduce(
+  const totalCalories = activities.reduce(
     (sum, a) => sum + (a.calories ?? 0),
     0
   );
 
-  const activitiesWithPower = filteredActivities.filter(a => a.icu_average_watts != null);
-  const totalWeightedPower = activitiesWithPower.reduce(
-    (sum, a) => sum + (a.icu_average_watts ?? 0) * (a.elapsed_time || a.moving_time || 0),
+  // Power average, weighted by moving time, over rides that have power data.
+  const activitiesWithPower = activities.filter(a => a.icu_average_watts != null);
+  const powerTimeSum = activitiesWithPower.reduce(
+    (sum, a) => sum + (a.moving_time || 0),
     0
   );
-  const totalPowerTime = activitiesWithPower.reduce(
-    (sum, a) => sum + (a.elapsed_time || a.moving_time || 0),
+  const weightedPowerSum = activitiesWithPower.reduce(
+    (sum, a) => sum + (a.icu_average_watts ?? 0) * (a.moving_time || 0),
     0
   );
-  const avgPower = totalPowerTime > 0 ? Math.round(totalWeightedPower / totalPowerTime) : null;
-
-  const zoneTime = filteredActivities.reduce(
-    (acc, a) => {
-      const zones = calculateZoneTime(a);
-      return [
-        acc[0] + (zones[0] || 0),
-        acc[1] + (zones[1] || 0),
-        acc[2] + (zones[2] || 0),
-        acc[3] + (zones[3] || 0),
-        acc[4] + (zones[4] || 0),
-      ];
-    },
-    [0, 0, 0, 0, 0]
-  );
-
-  const hrZoneTime = filteredActivities.reduce(
-    (acc, a) => {
-      const zones = calculateHRZoneTime(a);
-      return [
-        acc[0] + (zones[0] || 0),
-        acc[1] + (zones[1] || 0),
-        acc[2] + (zones[2] || 0),
-        acc[3] + (zones[3] || 0),
-        acc[4] + (zones[4] || 0),
-      ];
-    },
-    [0, 0, 0, 0, 0]
-  );
-
-  const combinedZoneTime = filteredActivities.reduce(
-    (acc, a) => {
-      const zones = calculateCombinedZoneTime(a);
-      return [
-        acc[0] + (zones[0] || 0),
-        acc[1] + (zones[1] || 0),
-        acc[2] + (zones[2] || 0),
-        acc[3] + (zones[3] || 0),
-        acc[4] + (zones[4] || 0),
-        acc[5] + (zones[5] || 0),
-        acc[6] + (zones[6] || 0),
-      ];
-    },
-    [0, 0, 0, 0, 0, 0, 0]
-  );
+  const avgPower = powerTimeSum > 0 ? Math.round(weightedPowerSum / powerTimeSum) : null;
 
   return {
     distance: Math.round(totalDistance / 1000 * 10) / 10,
@@ -223,47 +159,33 @@ function computeStatsFromActivities(
     load: Math.round(totalLoad),
     movingTime: Math.round(totalMovingTime),
     calories: Math.round(totalCalories),
+    activityCount: activities.length,
+    zoneTime: accumulateZones(activities, calculatePowerZoneTime, 7),
+    hrZoneTime: accumulateZones(activities, calculateHRZoneTime, 7),
+    combinedZoneTime: accumulateZones(activities, calculateCombinedZoneTime, 7),
     avgPower,
-    activityCount: filteredActivities.length,
-    zoneTime,
-    hrZoneTime,
-    combinedZoneTime,
+    powerTimeSum,
+    weightedPowerSum,
   };
 }
 
 export function summarizeMonth(
   activities: Activity[],
-  month: string,
-  rideFilter: RideFilter = 'all'
+  month: string
 ): MonthlySummary {
   const monthActivities = activities.filter(activity => {
     const date = activity.start_date_local?.slice(0, 7);
     return date === month;
   });
 
-  const indoorActivities = monthActivities.filter(isIndoorRide);
-  const outdoorActivities = monthActivities.filter(isOutdoorRide);
-  const allActivities = monthActivities.filter(isRide);
-
-  const indoorStats = computeStatsFromActivities(indoorActivities, 'indoor');
-  const outdoorStats = computeStatsFromActivities(outdoorActivities, 'outdoor');
-  const combinedStats = computeStatsFromActivities(allActivities, rideFilter);
+  const allStats = computeStats(monthActivities.filter(isRide));
 
   return {
     month,
-    distance: combinedStats.distance,
-    elevation: combinedStats.elevation,
-    load: combinedStats.load,
-    movingTime: combinedStats.movingTime,
-    calories: combinedStats.calories,
-    avgPower: combinedStats.avgPower,
-    activityCount: combinedStats.activityCount,
-    zoneTime: combinedStats.zoneTime,
-    hrZoneTime: combinedStats.hrZoneTime,
-    combinedZoneTime: combinedStats.combinedZoneTime,
+    ...allStats,
     byType: {
-      indoor: indoorStats,
-      outdoor: outdoorStats,
+      indoor: computeStats(monthActivities.filter(isIndoorRide)),
+      outdoor: computeStats(monthActivities.filter(isOutdoorRide)),
     },
   };
 }
@@ -273,119 +195,29 @@ export function computeStatsForPeriod(
   startDate: string,
   endDate: string,
   rideFilter: RideFilter = 'all'
-): PeriodStats {
+): ActivityStats {
   const byDate = activities.filter(activity => {
     const date = activity.start_date_local?.slice(0, 10);
     return date && date >= startDate && date <= endDate;
   }).filter(isRide);
 
-  const filteredActivities = filterRides(byDate, rideFilter);
-
-  const totalDistance = filteredActivities.reduce(
-    (sum, a) => sum + (a.icu_distance || a.distance || 0),
-    0
-  );
-  const totalElevation = filteredActivities.reduce(
-    (sum, a) => sum + (a.total_elevation_gain || 0),
-    0
-  );
-  const totalLoad = filteredActivities.reduce(
-    (sum, a) => sum + (a.icu_training_load || 0),
-    0
-  );
-  const totalMovingTime = filteredActivities.reduce(
-    (sum, a) => sum + (a.moving_time || 0),
-    0
-  );
-  const totalCalories = filteredActivities.reduce(
-    (sum, a) => sum + (a.calories ?? 0),
-    0
-  );
-
-  const activitiesWithPower = filteredActivities.filter(a => a.icu_average_watts != null);
-  const totalWeightedPower = activitiesWithPower.reduce(
-    (sum, a) => sum + (a.icu_average_watts ?? 0) * (a.elapsed_time || a.moving_time || 0),
-    0
-  );
-  const totalPowerTime = activitiesWithPower.reduce(
-    (sum, a) => sum + (a.elapsed_time || a.moving_time || 0),
-    0
-  );
-  const avgPower = totalPowerTime > 0 ? Math.round(totalWeightedPower / totalPowerTime) : null;
-
-  const zoneTime = filteredActivities.reduce(
-    (acc, a) => {
-      const zones = calculateZoneTime(a);
-      return [
-        acc[0] + (zones[0] || 0),
-        acc[1] + (zones[1] || 0),
-        acc[2] + (zones[2] || 0),
-        acc[3] + (zones[3] || 0),
-        acc[4] + (zones[4] || 0),
-      ];
-    },
-    [0, 0, 0, 0, 0]
-  );
-
-  const hrZoneTime = filteredActivities.reduce(
-    (acc, a) => {
-      const zones = calculateHRZoneTime(a);
-      return [
-        acc[0] + (zones[0] || 0),
-        acc[1] + (zones[1] || 0),
-        acc[2] + (zones[2] || 0),
-        acc[3] + (zones[3] || 0),
-        acc[4] + (zones[4] || 0),
-      ];
-    },
-    [0, 0, 0, 0, 0]
-  );
-
-  const combinedZoneTime = filteredActivities.reduce(
-    (acc, a) => {
-      const zones = calculateCombinedZoneTime(a);
-      return [
-        acc[0] + (zones[0] || 0),
-        acc[1] + (zones[1] || 0),
-        acc[2] + (zones[2] || 0),
-        acc[3] + (zones[3] || 0),
-        acc[4] + (zones[4] || 0),
-        acc[5] + (zones[5] || 0),
-        acc[6] + (zones[6] || 0),
-      ];
-    },
-    [0, 0, 0, 0, 0, 0, 0]
-  );
-
-  return {
-    period: `${startDate} to ${endDate}`,
-    distance: Math.round(totalDistance / 1000 * 10) / 10,
-    elevation: Math.round(totalElevation),
-    load: Math.round(totalLoad),
-    movingTime: Math.round(totalMovingTime),
-    activityCount: filteredActivities.length,
-    zoneTime,
-    hrZoneTime,
-    combinedZoneTime,
-    calories: Math.round(totalCalories),
-    avgPower,
-  };
+  return computeStats(filterRides(byDate, rideFilter));
 }
 
 export function combineMonthlyStats(
   summaries: MonthlySummary[],
   rideFilter: RideFilter
-): PeriodStats {
+): ActivityStats {
   let distance = 0;
   let elevation = 0;
   let load = 0;
   let movingTime = 0;
   let calories = 0;
   let activityCount = 0;
-  let avgPowerSum = 0;
-  let avgPowerCount = 0;
-  const zoneTime = [0, 0, 0, 0, 0];
-  const hrZoneTime = [0, 0, 0, 0, 0];
+  let powerTimeSum = 0;
+  let weightedPowerSum = 0;
+  const zoneTime = [0, 0, 0, 0, 0, 0, 0];
+  const hrZoneTime = [0, 0, 0, 0, 0, 0, 0];
   const combinedZoneTime = [0, 0, 0, 0, 0, 0, 0];
 
   for (const summary of summaries) {
@@ -399,21 +231,17 @@ export function combineMonthlyStats(
     movingTime += stats.movingTime;
     calories += stats.calories;
     activityCount += stats.activityCount;
-    if (stats.avgPower != null) {
-      avgPowerSum += stats.avgPower * stats.activityCount;
-      avgPowerCount += stats.activityCount;
-    }
-    for (let i = 0; i < 5; i++) {
-      zoneTime[i] += stats.zoneTime[i];
-      hrZoneTime[i] += stats.hrZoneTime[i];
-    }
+    // ?? 0: older cached summaries may predate these fields or be 5-zones wide.
+    powerTimeSum += stats.powerTimeSum ?? 0;
+    weightedPowerSum += stats.weightedPowerSum ?? 0;
     for (let i = 0; i < 7; i++) {
-      combinedZoneTime[i] += stats.combinedZoneTime[i];
+      zoneTime[i] += stats.zoneTime[i] ?? 0;
+      hrZoneTime[i] += stats.hrZoneTime[i] ?? 0;
+      combinedZoneTime[i] += stats.combinedZoneTime[i] ?? 0;
     }
   }
 
   return {
-    period: 'combined',
     distance: Math.round(distance * 10) / 10,
     elevation: Math.round(elevation),
     load: Math.round(load),
@@ -423,7 +251,9 @@ export function combineMonthlyStats(
     hrZoneTime: hrZoneTime.map(Math.round),
     combinedZoneTime: combinedZoneTime.map(Math.round),
     calories: Math.round(calories),
-    avgPower: avgPowerCount > 0 ? Math.round(avgPowerSum / avgPowerCount) : null,
+    avgPower: powerTimeSum > 0 ? Math.round(weightedPowerSum / powerTimeSum) : null,
+    powerTimeSum,
+    weightedPowerSum,
   };
 }
 
@@ -452,14 +282,14 @@ export function getMonthBreakdown(
   const lastPartial = isLastPartial ? `${endYear}-${String(endMonth + 1).padStart(2, '0')}` : null;
 
   const completeMonths: string[] = [];
-  
+
   let year = startYear;
   let month = startMonth;
 
   while (year < endYear || (year === endYear && month <= endMonth)) {
     const isStartMonth = year === startYear && month === startMonth;
     const isEndMonth = year === endYear && month === endMonth;
-    
+
     if (isFirstPartial && isStartMonth) {
       month++;
       if (month > 11) {
@@ -468,13 +298,13 @@ export function getMonthBreakdown(
       }
       continue;
     }
-    
+
     if (isLastPartial && isEndMonth) {
       break;
     }
-    
+
     completeMonths.push(`${year}-${String(month + 1).padStart(2, '0')}`);
-    
+
     month++;
     if (month > 11) {
       month = 0;

@@ -12,13 +12,11 @@ import type { RideFilter } from '@/lib/activity-stats';
 interface DashboardData {
   stats: PeriodStats;
   wellness: { ctl: number | null; atl: number | null; tsb: number | null } | null;
-  wellnessAvailable: boolean;
   latestActivity: Activity | null;
   periodLabel: string;
 }
 
 interface PeriodStats {
-  period: string;
   distance: number;
   elevation: number;
   load: number;
@@ -139,7 +137,6 @@ export default function Dashboard() {
   if (!data) return null;
 
   const stats = data.stats;
-  const isImperial = unitSystem === 'imperial';
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 overflow-x-hidden">
