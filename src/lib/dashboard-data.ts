@@ -4,6 +4,8 @@ import {
   setCachedYear,
   getCachedCurrentMonth,
   setCachedCurrentMonth,
+  getCachedPartialMonth,
+  setCachedPartialMonth,
   invalidateCache,
   type CurrentMonthCache,
 } from './dashboard-cache';
@@ -120,6 +122,28 @@ export async function fetchActivitiesForMonth(
     fields: ACTIVITY_FIELDS,
   });
   return (result ?? []).filter(isRide);
+}
+
+/**
+ * Raw activities for a partial month at the edge of a range: the current
+ * month's cache, or the partial-month cache (fetched and stored on first
+ * request, 24h TTL).
+ */
+export async function getActivitiesForPartialMonth(
+  client: ReturnType<typeof createClient>,
+  month: string,
+  currentMonthCache: CurrentMonthCache
+): Promise<Activity[]> {
+  if (month === getCurrentMonth()) {
+    return currentMonthCache.activities;
+  }
+  let partialCache = await getCachedPartialMonth(month);
+  if (!partialCache) {
+    const activities = await fetchActivitiesForMonth(client, month);
+    partialCache = { activities, month, fetchedAt: Date.now() };
+    await setCachedPartialMonth(month, partialCache);
+  }
+  return partialCache.activities;
 }
 
 /**

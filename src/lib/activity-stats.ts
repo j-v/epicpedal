@@ -204,59 +204,55 @@ export function computeStatsForPeriod(
   return computeStats(filterRides(byDate, rideFilter));
 }
 
+export function emptyStats(): ActivityStats {
+  return {
+    distance: 0,
+    elevation: 0,
+    load: 0,
+    movingTime: 0,
+    calories: 0,
+    activityCount: 0,
+    zoneTime: Array(7).fill(0),
+    hrZoneTime: Array(7).fill(0),
+    combinedZoneTime: Array(7).fill(0),
+    avgPower: null,
+    powerTimeSum: 0,
+    weightedPowerSum: 0,
+  };
+}
+
+/** Sums two stats objects. */
+export function addStats(a: ActivityStats, b: ActivityStats): ActivityStats {
+  const powerTimeSum = a.powerTimeSum + b.powerTimeSum;
+  const weightedPowerSum = a.weightedPowerSum + b.weightedPowerSum;
+  return {
+    distance: Math.round((a.distance + b.distance) * 10) / 10,
+    elevation: a.elevation + b.elevation,
+    load: a.load + b.load,
+    movingTime: a.movingTime + b.movingTime,
+    calories: a.calories + b.calories,
+    activityCount: a.activityCount + b.activityCount,
+    zoneTime: a.zoneTime.map((v, i) => v + b.zoneTime[i]),
+    hrZoneTime: a.hrZoneTime.map((v, i) => v + b.hrZoneTime[i]),
+    combinedZoneTime: a.combinedZoneTime.map((v, i) => v + b.combinedZoneTime[i]),
+    powerTimeSum,
+    weightedPowerSum,
+    avgPower: powerTimeSum > 0 ? Math.round(weightedPowerSum / powerTimeSum) : null,
+  };
+}
+
 export function combineMonthlyStats(
   summaries: MonthlySummary[],
   rideFilter: RideFilter
 ): ActivityStats {
-  let distance = 0;
-  let elevation = 0;
-  let load = 0;
-  let movingTime = 0;
-  let calories = 0;
-  let activityCount = 0;
-  let powerTimeSum = 0;
-  let weightedPowerSum = 0;
-  const zoneTime = [0, 0, 0, 0, 0, 0, 0];
-  const hrZoneTime = [0, 0, 0, 0, 0, 0, 0];
-  const combinedZoneTime = [0, 0, 0, 0, 0, 0, 0];
-
-  for (const summary of summaries) {
-    const stats = rideFilter === 'indoor' ? summary.byType.indoor :
-                  rideFilter === 'outdoor' ? summary.byType.outdoor :
-                  summary;
-
-    distance += stats.distance;
-    elevation += stats.elevation;
-    load += stats.load;
-    movingTime += stats.movingTime;
-    calories += stats.calories;
-    activityCount += stats.activityCount;
-    // ?? 0: older cached summaries may predate these fields or be 5-zones wide.
-    powerTimeSum += stats.powerTimeSum ?? 0;
-    weightedPowerSum += stats.weightedPowerSum ?? 0;
-    for (let i = 0; i < 7; i++) {
-      zoneTime[i] += stats.zoneTime[i] ?? 0;
-      hrZoneTime[i] += stats.hrZoneTime[i] ?? 0;
-      combinedZoneTime[i] += stats.combinedZoneTime[i] ?? 0;
-    }
-  }
-
-  return {
-    distance: Math.round(distance * 10) / 10,
-    elevation: Math.round(elevation),
-    load: Math.round(load),
-    movingTime: Math.round(movingTime),
-    activityCount,
-    zoneTime: zoneTime.map(Math.round),
-    hrZoneTime: hrZoneTime.map(Math.round),
-    combinedZoneTime: combinedZoneTime.map(Math.round),
-    calories: Math.round(calories),
-    avgPower: powerTimeSum > 0 ? Math.round(weightedPowerSum / powerTimeSum) : null,
-    powerTimeSum,
-    weightedPowerSum,
-  };
+  return summaries
+    .map(summary => rideFilter === 'indoor' ? summary.byType.indoor :
+                    rideFilter === 'outdoor' ? summary.byType.outdoor :
+                    summary)
+    .reduce(addStats, emptyStats());
 }
 
+// Compute what full and partial months are needed to fetch for the dashboard
 export function getMonthBreakdown(
   startDate: string,
   endDate: string
