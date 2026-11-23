@@ -38,18 +38,30 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [unitSystem, setUnitSystemState] = useState<UnitSystem>(() => getStoredSettings().unitSystem);
   const [rideFilter, setRideFilterState] = useState<RideFilter>(() => getStoredSettings().rideFilter);
 
+  // Read-modify-write of the stored settings, guarded: corrupted stored JSON
+  // or unavailable storage must never crash a click handler.
+  const persist = (next: { unitSystem?: UnitSystem; rideFilter?: RideFilter }) => {
+    let current: Record<string, unknown> = {};
+    try {
+      current = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    } catch {
+      // Corrupted stored settings: start fresh.
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, ...next }));
+    } catch {
+      // Storage unavailable (private mode/quota): in-memory state still updates.
+    }
+  };
+
   const setUnitSystem = (system: UnitSystem) => {
     setUnitSystemState(system);
-    const stored = localStorage.getItem(STORAGE_KEY);
-    const current = stored ? JSON.parse(stored) : {};
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, unitSystem: system }));
+    persist({ unitSystem: system });
   };
 
   const setRideFilter = (filter: RideFilter) => {
     setRideFilterState(filter);
-    const stored = localStorage.getItem(STORAGE_KEY);
-    const current = stored ? JSON.parse(stored) : {};
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, rideFilter: filter }));
+    persist({ rideFilter: filter });
   };
 
   return (

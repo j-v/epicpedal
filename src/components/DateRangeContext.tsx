@@ -7,6 +7,10 @@ export type DatePreset =
   | 'week' 
   | 'month' 
   | 'year' 
+  | 'last7'
+  | 'last30'
+  | 'last90'
+  | 'last12m'
   | 'allTime' 
   | 'custom';
 
@@ -43,6 +47,20 @@ function getStartOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1);
 }
 
+function addDays(date: Date, days: number): Date {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
+}
+
+// Calendar-month subtraction with day clamping (Mar 31 - 1mo -> Feb 28/29).
+function subtractMonths(date: Date, months: number): Date {
+  const targetYear = date.getFullYear();
+  const targetMonth = date.getMonth() - months;
+  const lastDayOfTarget = new Date(targetYear, targetMonth + 1, 0).getDate();
+  return new Date(targetYear, targetMonth, Math.min(date.getDate(), lastDayOfTarget));
+}
+
 export function getDateRangeForPreset(preset: DatePreset): DateRange {
   const now = new Date();
   const today = formatDate(now);
@@ -57,15 +75,27 @@ export function getDateRangeForPreset(preset: DatePreset): DateRange {
       return { startDate: formatDate(getStartOfMonth(todayObj)), endDate: today, preset };
     case 'year':
       return { startDate: `${now.getFullYear()}-01-01`, endDate: today, preset };
+    // Rolling windows are inclusive: today plus the previous n-1 days.
+    case 'last7':
+      return { startDate: formatDate(addDays(todayObj, -6)), endDate: today, preset };
+    case 'last30':
+      return { startDate: formatDate(addDays(todayObj, -29)), endDate: today, preset };
+    case 'last90':
+      return { startDate: formatDate(addDays(todayObj, -89)), endDate: today, preset };
+    case 'last12m':
+      return { startDate: formatDate(subtractMonths(todayObj, 12)), endDate: today, preset };
     case 'allTime':
       return { startDate: '2020-01-01', endDate: today, preset };
-    case 'custom':
-      return { startDate: today, endDate: today, preset };
     default:
       return { startDate: formatDate(getStartOfWeek(todayObj)), endDate: today, preset: 'week' };
   }
 }
 
+// Reads localStorage during state initialization. Hydration-safe only
+// because the dashboard renders a loading gate until its first fetch
+// resolves — nothing below this provider consumes dateRange in the
+// server-rendered HTML. If the loading gate is ever replaced with inline
+// skeleton content, stored values must instead be applied post-mount.
 function getInitialDateRange(): DateRange {
   if (typeof window === 'undefined') {
     return getDateRangeForPreset('week');
