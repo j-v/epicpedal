@@ -10,6 +10,9 @@ export interface WellnessCache {
 }
 
 const useKV = !!process.env.KV_REST_API_URL;
+if (!useKV) {
+  console.warn('KV not configured; using in-memory cache');
+}
 
 const memoryCache = new Map<string, unknown>();
 
@@ -24,6 +27,8 @@ async function set<T>(key: string, value: T, opts?: { ex: number }): Promise<voi
   if (useKV) {
     await kv.set(key, value, opts?.ex ? { ex: opts.ex } : undefined);
   } else {
+    // In-memory fallback ignores TTLs; dev staleness resets on restart or
+    // the manual refresh button.
     memoryCache.set(key, value);
   }
 }
@@ -36,23 +41,25 @@ async function del(key: string): Promise<void> {
   }
 }
 
-const MONTHLY_SUMMARIES_KEY = 'dashboard:monthly_summaries';
+// SCAN-based iteration (mitigate O(N) keys() operation by iterating in bounded chunks)
+async function delByPrefix(prefix: string): Promise<void> {
+  if (useKV) {
+    for await (const key of kv.scanIterator({ match: `${prefix}*`, count: 100 })) {
+      await del(key);
+    }
+  } else {
+    for (const key of memoryCache.keys()) {
+      if (key.startsWith(prefix)) {
+        memoryCache.delete(key);
+      }
+    }
+  }
+}
+
+const YEARLY_PREFIX = 'dashboard:yearly:'; // dashboard:yearly:2026 -> MonthlySummary[12]
 const CURRENT_MONTH_KEY = 'dashboard:current_month';
 const WELLNESS_KEY = 'dashboard:wellness';
 const PARTIAL_MONTH_PREFIX = 'dashboard:partial_month:';
-
-export interface MonthlySummariesCache {
-  byYear: Record<string, MonthlySummary[]>;
-  latestActivityId: string;
-  fetchedAt: number;
-}
-
-export interface CurrentMonthCache {
-  activities: Activity[];
-  latestActivityId: string;
-  month: string;
-  fetchedAt: number;
-}
 
 export interface PartialMonthCache {
   activities: Activity[];
@@ -60,26 +67,19 @@ export interface PartialMonthCache {
   fetchedAt: number;
 }
 
-export async function getCachedMonthlySummaries(): Promise<MonthlySummariesCache | null> {
-  return await get(MONTHLY_SUMMARIES_KEY);
+export interface CurrentMonthCache extends PartialMonthCache {
+  latestActivityId: string;
 }
 
-export async function setCachedMonthlySummaries(data: MonthlySummariesCache): Promise<void> {
-  await set(MONTHLY_SUMMARIES_KEY, data, { ex: 21600 });
+// Yearly summaries carry no fetchedAt: expiry is the KV TTL below (a safety
+// net for edits/deletes/backfills, which the new-activity probe can't see).
+// Use the refresh button (?refresh=true) to force a rebuild.
+export async function getCachedYear(year: string): Promise<MonthlySummary[] | null> {
+  return await get(`${YEARLY_PREFIX}${year}`);
 }
 
-export async function updateCachedYear(year: string, summaries: MonthlySummary[]): Promise<void> {
-  const existing = await getCachedMonthlySummaries();
-  const byYear = existing?.byYear ? { ...existing.byYear } : {};
-  byYear[year] = summaries;
-  
-  const updated: MonthlySummariesCache = {
-    byYear,
-    latestActivityId: existing?.latestActivityId ?? '',
-    fetchedAt: existing?.fetchedAt ?? Date.now(),
-  };
-  
-  await setCachedMonthlySummaries(updated);
+export async function setCachedYear(year: string, summaries: MonthlySummary[]): Promise<void> {
+  await set(`${YEARLY_PREFIX}${year}`, summaries, { ex: 86400 });
 }
 
 export async function getCachedCurrentMonth(): Promise<CurrentMonthCache | null> {
@@ -107,18 +107,10 @@ export async function setCachedWellness(data: WellnessCache): Promise<void> {
 }
 
 export async function invalidateCache(): Promise<void> {
-  const keysToDelete: string[] = [MONTHLY_SUMMARIES_KEY, CURRENT_MONTH_KEY, WELLNESS_KEY];
-  
-  if (useKV) {
-    const partialKeys = await kv.keys(`${PARTIAL_MONTH_PREFIX}*`);
-    keysToDelete.push(...partialKeys);
-  } else {
-    for (const k of memoryCache.keys()) {
-      if (k.startsWith(PARTIAL_MONTH_PREFIX)) {
-        keysToDelete.push(k);
-      }
-    }
-  }
-  
-  await Promise.all(keysToDelete.map(k => del(k)));
+  await Promise.all([
+    delByPrefix(YEARLY_PREFIX),
+    delByPrefix(PARTIAL_MONTH_PREFIX),
+    del(CURRENT_MONTH_KEY),
+    del(WELLNESS_KEY),
+  ]);
 }

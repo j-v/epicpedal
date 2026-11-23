@@ -1,134 +1,26 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/intervals';
 import {
-  getCachedMonthlySummaries,
-  setCachedMonthlySummaries,
-  getCachedCurrentMonth,
-  setCachedCurrentMonth,
   getCachedPartialMonth,
   setCachedPartialMonth,
   getCachedWellness,
   setCachedWellness,
-  updateCachedYear,
-  invalidateCache,
 } from '@/lib/dashboard-cache';
 import {
-  summarizeMonth,
+  ensureFreshCache,
+  fetchTodayWellness,
+  fetchActivitiesForMonth,
+  getCurrentMonth,
+  WELLNESS_STALE_TTL,
+} from '@/lib/dashboard-data';
+import {
   combineMonthlyStats,
   computeStatsForPeriod,
   getMonthBreakdown,
   getLatestRideActivity,
-  isRide,
   type RideFilter,
   type MonthlySummary,
 } from '@/lib/activity-stats';
-import type { Activity } from 'intervals-icu';
-
-const ACTIVITIES_FRESH_TTL = 5 * 60 * 1000;
-const ACTIVITIES_STALE_TTL = 60 * 60 * 1000;
-const WELLNESS_STALE_TTL = 60 * 60 * 1000;
-
-const ACTIVITY_FIELDS = [
-  'id', 'name', 'icu_zone_times', 'icu_hr_zone_times', 'icu_distance', 'distance',
-  'total_elevation_gain', 'icu_training_load', 'moving_time', 'elapsed_time',
-  'type', 'start_date_local', 'calories', 'icu_average_watts', 'icu_weighted_avg_watts',
-];
-
-function formatDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function getToday(): string {
-  const now = new Date();
-  return formatDate(now);
-}
-
-function getCurrentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
-async function fetchTodayWellness(client: ReturnType<typeof createClient>) {
-  const today = getToday();
-  try {
-    const wellness = await client.wellness.getWellnessByDate(today);
-    if (wellness && (wellness.ctl != null || wellness.atl != null)) {
-      return {
-        ctl: wellness.ctl ? Math.round(wellness.ctl * 10) / 10 : null,
-        atl: wellness.atl ? Math.round(wellness.atl * 10) / 10 : null,
-        tsb: (wellness.ctl != null && wellness.atl != null)
-          ? Math.round((wellness.ctl - wellness.atl) * 10) / 10
-          : null,
-      };
-    }
-  } catch {
-  }
-
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-  const oldestStr = formatDate(sevenDaysAgo);
-
-  const wellnessEntries = await client.wellness.listWellness({
-    oldest: oldestStr,
-    newest: today,
-  });
-
-  if (!wellnessEntries || wellnessEntries.length === 0) {
-    return { ctl: null, atl: null, tsb: null };
-  }
-
-  const latest = wellnessEntries[wellnessEntries.length - 1];
-  return {
-    ctl: latest.ctl ? Math.round(latest.ctl * 10) / 10 : null,
-    atl: latest.atl ? Math.round(latest.atl * 10) / 10 : null,
-    tsb: (latest.ctl != null && latest.atl != null)
-      ? Math.round((latest.ctl - latest.atl) * 10) / 10
-      : null,
-  };
-}
-
-async function fetchAndSummarizeYear(
-  client: ReturnType<typeof createClient>,
-  year: number
-): Promise<MonthlySummary[]> {
-  const result = await client.activities.listActivities({
-    oldest: `${year}-01-01`,
-    newest: `${year}-12-31`,
-    limit: 300,
-    fields: ACTIVITY_FIELDS,
-  });
-  const activities = (result ?? []).filter(isRide);
-  const summaries: MonthlySummary[] = [];
-  for (let mon = 0; mon < 12; mon++) {
-    const monthStr = `${year}-${String(mon + 1).padStart(2, '0')}`;
-    const monthActivities = activities.filter(a => {
-      const d = a.start_date_local?.slice(0, 7);
-      return d === monthStr;
-    });
-    summaries.push(summarizeMonth(monthActivities, monthStr));
-  }
-  return summaries;
-}
-
-async function fetchActivitiesForMonth(
-  client: ReturnType<typeof createClient>,
-  month: string
-): Promise<Activity[]> {
-  const [year, mon] = month.split('-').map(Number);
-  const nextMonth = mon === 12
-    ? `${year + 1}-01`
-    : `${year}-${String(mon + 1).padStart(2, '0')}`;
-  const result = await client.activities.listActivities({
-    oldest: `${month}-01`,
-    newest: `${nextMonth}-01`,
-    limit: 300,
-    fields: ACTIVITY_FIELDS,
-  });
-  return (result ?? []).filter(isRide);
-}
 
 function getPeriodLabel(startDate: string, endDate: string): string {
   const start = new Date(startDate + 'T00:00:00');
@@ -160,83 +52,13 @@ export async function GET(request: Request) {
 
     const now = Date.now();
     const client = createClient();
-    const today = getToday();
 
-    if (forceRefresh) {
-      await invalidateCache();
-    }
-
-    let monthlySummaries = await getCachedMonthlySummaries();
-    let currentMonthCache = await getCachedCurrentMonth();
-
-    const needsFullRefresh = !monthlySummaries ||
-      (now - monthlySummaries.fetchedAt) >= ACTIVITIES_STALE_TTL;
-
-    const startYear = new Date(startDate + 'T00:00:00').getFullYear();
-    const endYear = new Date(endDate + 'T00:00:00').getFullYear();
-
-    let didFetch = false;
-    for (let year = startYear; year <= endYear; year++) {
-      const yearStr = year.toString();
-      const needsYearFetch = !monthlySummaries?.byYear[yearStr];
-
-      if (needsFullRefresh || needsYearFetch) {
-        const summaries = await fetchAndSummarizeYear(client, year);
-        await updateCachedYear(yearStr, summaries);
-        didFetch = true;
-      }
-    }
-
-    if (didFetch) {
-      monthlySummaries = await getCachedMonthlySummaries();
-    }
-
-    if (currentMonthCache && (now - currentMonthCache.fetchedAt) >= ACTIVITIES_FRESH_TTL) {
-      const recentActivityResult = await client.activities.listActivities({
-        oldest: '2020-01-01',
-        newest: today,
-        limit: 1,
-      });
-      const latestActivity = recentActivityResult?.find(isRide);
-      const latestId = latestActivity?.id ?? '';
-
-      if (latestId !== currentMonthCache.latestActivityId) {
-        const currentMonth = getCurrentMonth();
-        const activities = await fetchActivitiesForMonth(client, currentMonth);
-        currentMonthCache = {
-          activities,
-          latestActivityId: latestId,
-          month: currentMonth,
-          fetchedAt: now,
-        };
-        await setCachedCurrentMonth(currentMonthCache);
-
-        const monthSummary = summarizeMonth(activities, currentMonth);
-        const year = new Date().getFullYear();
-        if (monthlySummaries?.byYear[year]) {
-          const monthIndex = new Date().getMonth();
-          const updatedYear = [...monthlySummaries.byYear[year]];
-          updatedYear[monthIndex] = monthSummary;
-          monthlySummaries.byYear[year] = updatedYear;
-          monthlySummaries.fetchedAt = now;
-          monthlySummaries.latestActivityId = latestId;
-          await setCachedMonthlySummaries(monthlySummaries);
-        }
-      }
-    }
-
-    if (!currentMonthCache) {
-      const currentMonth = getCurrentMonth();
-      const activities = await fetchActivitiesForMonth(client, currentMonth);
-      const latestRide = getLatestRideActivity(activities);
-      currentMonthCache = {
-        activities,
-        latestActivityId: latestRide?.id ?? '',
-        month: currentMonth,
-        fetchedAt: now,
-      };
-      await setCachedCurrentMonth(currentMonthCache);
-    }
+    const { byYear, currentMonthCache } = await ensureFreshCache(
+      client,
+      startDate,
+      endDate,
+      forceRefresh
+    );
 
     const { firstPartial, completeMonths, lastPartial } = getMonthBreakdown(startDate, endDate);
 
@@ -245,8 +67,8 @@ export async function GET(request: Request) {
       const [year, mon] = monthStr.split('-').map(Number);
       const monthIndex = mon - 1;
       const yearStr = year.toString();
-      if (monthlySummaries?.byYear[yearStr]?.[monthIndex]) {
-        completeSummaries.push(monthlySummaries.byYear[yearStr][monthIndex]);
+      if (byYear[yearStr]?.[monthIndex]) {
+        completeSummaries.push(byYear[yearStr][monthIndex]);
       }
     }
 
