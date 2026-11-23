@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { createClient } from './intervals';
 import {
   getCachedYear,
@@ -6,6 +8,8 @@ import {
   setCachedCurrentMonth,
   getCachedPartialMonth,
   setCachedPartialMonth,
+  getCachedWellness,
+  setCachedWellness,
   invalidateCache,
   type CurrentMonthCache,
 } from './dashboard-cache';
@@ -84,6 +88,24 @@ export async function fetchTodayWellness(client: ReturnType<typeof createClient>
   };
 }
 
+/**
+ * Current-day wellness (CTL/ATL/TSB), served from cache unless older than
+ * WELLNESS_STALE_TTL. Always reflects the current day regardless of any
+ * selected date range.
+ */
+export async function getCurrentWellness(
+  client: ReturnType<typeof createClient>
+): Promise<{ ctl: number | null; atl: number | null; tsb: number | null }> {
+  const now = Date.now();
+  const cached = await getCachedWellness();
+  if (cached && (now - cached.fetchedAt) < WELLNESS_STALE_TTL) {
+    return { ctl: cached.ctl, atl: cached.atl, tsb: cached.tsb };
+  }
+  const wellness = await fetchTodayWellness(client);
+  await setCachedWellness({ ...wellness, fetchedAt: now });
+  return wellness;
+}
+
 async function fetchAndSummarizeYear(
   client: ReturnType<typeof createClient>,
   year: number
@@ -147,55 +169,16 @@ export async function getActivitiesForPartialMonth(
 }
 
 /**
- * Loads the cache for a date range and brings it up to date:
- * - forceRefresh wipes the cache first.
- * - Any year in the range that isn't cached (or whose 24h TTL expired) is
- *   fetched and summarized — years load and fetch in parallel.
- * - If the current-month cache is older than CURRENT_MONTH_FRESH_TTL, probes
- *   the latest upstream activity (1 call); refetches the current month only
- *   when a new activity is detected, and refreshes that month's summary.
- *
- * There is deliberately no time-based "full refresh" of yearly summaries:
- * new activities are event-detected via the probe, and edits/backfills of
- * old activities are covered by the yearly keys' 24h TTL, or the manual
- * refresh button for immediate effect.
+ * Current-month raw activities, kept fresh: fetched if missing, probed for
+ * newer activities when older than CURRENT_MONTH_FRESH_TTL. When byYear is
+ * provided (range requests), the current month's summary is updated in it
+ * too; standalone calls update only the per-year cache key.
  */
-export async function ensureFreshCache(
+export async function ensureCurrentMonth(
   client: ReturnType<typeof createClient>,
-  startDate: string,
-  endDate: string,
-  forceRefresh: boolean
-): Promise<{
-  byYear: Record<string, MonthlySummary[]>;
-  currentMonthCache: CurrentMonthCache;
-}> {
+  byYear?: Record<string, MonthlySummary[]>
+): Promise<CurrentMonthCache> {
   const now = Date.now();
-
-  if (forceRefresh) {
-    await invalidateCache();
-  }
-
-  const startYear = new Date(startDate + 'T00:00:00').getFullYear();
-  const endYear = new Date(endDate + 'T00:00:00').getFullYear();
-
-  const years: number[] = [];
-  for (let year = startYear; year <= endYear; year++) years.push(year);
-
-  // Load each year in parallel: cache hit, otherwise fetch + store.
-  const perYear = await Promise.all(years.map(async (year) => {
-    const yearStr = String(year);
-    const cachedSummaries = await getCachedYear(yearStr);
-    if (cachedSummaries) {
-      return { yearStr, summaries: cachedSummaries };
-    }
-    const summaries = await fetchAndSummarizeYear(client, year);
-    await setCachedYear(yearStr, summaries);
-    return { yearStr, summaries };
-  }));
-
-  const byYear: Record<string, MonthlySummary[]> = {};
-  for (const { yearStr, summaries } of perYear) byYear[yearStr] = summaries;
-
   let currentMonthCache = await getCachedCurrentMonth();
 
   if (currentMonthCache && (now - currentMonthCache.fetchedAt) >= CURRENT_MONTH_FRESH_TTL) {
@@ -222,14 +205,14 @@ export async function ensureFreshCache(
 
       const monthSummary = summarizeMonth(activities, currentMonth);
       const yearStr = String(new Date().getFullYear());
-      // The current year may lie outside the requested range; load it if so.
-      const yearSummaries = byYear[yearStr] ?? await getCachedYear(yearStr);
+      // The current year may lie outside the loaded range; fetch it if so.
+      const yearSummaries = byYear?.[yearStr] ?? await getCachedYear(yearStr);
       if (yearSummaries) {
         // Concurrent writers here write equivalent data — benign for single-user.
         const monthIndex = new Date().getMonth();
         const updatedYear = [...yearSummaries];
         updatedYear[monthIndex] = monthSummary;
-        byYear[yearStr] = updatedYear;
+        if (byYear) byYear[yearStr] = updatedYear;
         await setCachedYear(yearStr, updatedYear);
       }
     }
@@ -247,6 +230,57 @@ export async function ensureFreshCache(
     };
     await setCachedCurrentMonth(currentMonthCache);
   }
+
+  return currentMonthCache;
+}
+
+/**
+ * Loads the cache for a date range and brings it up to date:
+ * - forceRefresh wipes the cache first.
+ * - Any year in the range that isn't cached (or whose 24h TTL expired) is
+ *   fetched and summarized — years load and fetch in parallel.
+ * - The current month is kept fresh via ensureCurrentMonth.
+ *
+ * There is deliberately no time-based "full refresh" of yearly summaries:
+ * new activities are event-detected via the probe, and edits/backfills of
+ * old activities are covered by the yearly keys' 24h TTL, or the manual
+ * refresh button for immediate effect.
+ */
+export async function ensureFreshCache(
+  client: ReturnType<typeof createClient>,
+  startDate: string,
+  endDate: string,
+  forceRefresh: boolean
+): Promise<{
+  byYear: Record<string, MonthlySummary[]>;
+  currentMonthCache: CurrentMonthCache;
+}> {
+  if (forceRefresh) {
+    await invalidateCache();
+  }
+
+  const startYear = new Date(startDate + 'T00:00:00').getFullYear();
+  const endYear = new Date(endDate + 'T00:00:00').getFullYear();
+
+  const years: number[] = [];
+  for (let year = startYear; year <= endYear; year++) years.push(year);
+
+  // Load each year in parallel: cache hit, otherwise fetch + store.
+  const perYear = await Promise.all(years.map(async (year) => {
+    const yearStr = String(year);
+    const cachedSummaries = await getCachedYear(yearStr);
+    if (cachedSummaries) {
+      return { yearStr, summaries: cachedSummaries };
+    }
+    const summaries = await fetchAndSummarizeYear(client, year);
+    await setCachedYear(yearStr, summaries);
+    return { yearStr, summaries };
+  }));
+
+  const byYear: Record<string, MonthlySummary[]> = {};
+  for (const { yearStr, summaries } of perYear) byYear[yearStr] = summaries;
+
+  const currentMonthCache = await ensureCurrentMonth(client, byYear);
 
   return { byYear, currentMonthCache };
 }

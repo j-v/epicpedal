@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { IntervalsClient } from 'intervals-icu';
 
 function createClient() {

@@ -5,15 +5,25 @@ import { DateRangeSelector } from '@/components/DateRangeSelector';
 import { DashboardCard, TrainingLoadCard, ZoneChart } from '@/components/DashboardCard';
 import { TrendsSection } from '@/components/TrendsSection';
 import { useSettings } from '@/components/SettingsContext';
-import { useDateRange } from '@/components/DateRangeContext';
+import { useDateRange, type DateRange } from '@/components/DateRangeContext';
 import { SettingsDialog } from '@/components/SettingsDialog';
 import type { RideFilter } from '@/lib/activity-stats';
 
-interface DashboardData {
-  stats: PeriodStats;
+interface LatestActivity {
+  id: string;
+  name: string;
+  date: string;
+  distance: number;
+  movingTime: number;
+  elevation: number;
+  load: number;
+  type: string;
+}
+
+// Always-current athlete data, independent of the selected date range.
+interface AthleteData {
   wellness: { ctl: number | null; atl: number | null; tsb: number | null } | null;
-  latestActivity: Activity | null;
-  periodLabel: string;
+  latestActivity: LatestActivity | null;
 }
 
 interface PeriodStats {
@@ -28,15 +38,20 @@ interface PeriodStats {
   avgPower: number | null;
 }
 
-interface Activity {
-  id: string;
-  name: string;
-  date: string;
+export interface MonthEntry {
+  month: string;
   distance: number;
-  movingTime: number;
   elevation: number;
   load: number;
-  type: string;
+  movingTime: number;
+  activityCount: number;
+  combinedZoneTime: number[];
+}
+
+interface RangeData {
+  stats: PeriodStats;
+  months: MonthEntry[];
+  periodLabel: string;
 }
 
 function formatDuration(seconds: number): string {
@@ -55,16 +70,66 @@ function formatDate(dateStr: string): string {
   });
 }
 
+// The trends window: the selected range for allTime/custom, the trailing
+// 12 months for every other preset (deliberate — the charts keep their
+// context even when the stats range is narrow).
+function getTrendsRange(dateRange: DateRange) {
+  if (dateRange.preset === 'allTime' || dateRange.preset === 'custom') {
+    return { startDate: dateRange.startDate, endDate: dateRange.endDate };
+  }
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(now.getFullYear(), now.getMonth() - 12, now.getDate());
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return { startDate: iso(start), endDate: iso(end) };
+}
+
+function rangeUrl(dateRange: DateRange, rideFilter: RideFilter, refresh = false) {
+  const trends = getTrendsRange(dateRange);
+  const params = new URLSearchParams({
+    startDate: dateRange.startDate,
+    endDate: dateRange.endDate,
+    trendsStartDate: trends.startDate,
+    trendsEndDate: trends.endDate,
+    filter: rideFilter,
+  });
+  if (refresh) params.set('refresh', 'true');
+  return `/api/range?${params.toString()}`;
+}
+
 export default function Dashboard() {
   const { dateRange } = useDateRange();
-  const [data, setData] = useState<DashboardData | null>(null);
+  const { unitSystem, rideFilter, setRideFilter } = useSettings();
+
+  const [athlete, setAthlete] = useState<AthleteData | null>(null);
+  const [data, setData] = useState<RangeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { unitSystem, rideFilter, setRideFilter } = useSettings();
-
   const [refreshing, setRefreshing] = useState(false);
 
+  // Athlete data: fetched on mount and when the ride filter changes; never
+  // on date range changes (range-independent by design).
+  useEffect(() => {
+    let mounted = true;
+    async function fetchAthlete() {
+      try {
+        const res = await fetch(`/api/athlete?filter=${rideFilter}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (mounted) setAthlete(json);
+      } catch {
+        // Keep whatever athlete data we already have.
+      }
+    }
+    fetchAthlete();
+    return () => {
+      mounted = false;
+    };
+  }, [rideFilter]);
+
+  // Range data: stats + trend months for the selected range.
   useEffect(() => {
     let mounted = true;
     const controller = new AbortController();
@@ -72,10 +137,7 @@ export default function Dashboard() {
 
     async function fetchData() {
       try {
-        const res = await fetch(
-          `/api/dashboard?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}&filter=${rideFilter}`,
-          { signal: controller.signal }
-        );
+        const res = await fetch(rangeUrl(dateRange, rideFilter), { signal: controller.signal });
         clearTimeout(timeoutId);
         if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch data`);
         const json = await res.json();
@@ -99,17 +161,18 @@ export default function Dashboard() {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [dateRange.startDate, dateRange.endDate, rideFilter]);
+  }, [dateRange, rideFilter]);
 
   async function handleRefresh() {
     setRefreshing(true);
     try {
-      const res = await fetch(
-        `/api/dashboard?startDate=${dateRange.startDate}&endDate=${dateRange.endDate}&filter=${rideFilter}&refresh=true`
-      );
-      if (res.ok) {
-        const json = await res.json();
-        setData(json);
+      const [athleteRes, rangeRes] = await Promise.all([
+        fetch(`/api/athlete?filter=${rideFilter}&refresh=true`),
+        fetch(rangeUrl(dateRange, rideFilter, true)),
+      ]);
+      if (athleteRes.ok) setAthlete(await athleteRes.json());
+      if (rangeRes.ok) {
+        setData(await rangeRes.json());
         setError(null);
       }
     } catch {
@@ -137,6 +200,7 @@ export default function Dashboard() {
   if (!data) return null;
 
   const stats = data.stats;
+  const latest = athlete?.latestActivity;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 overflow-x-hidden">
@@ -189,13 +253,13 @@ export default function Dashboard() {
           </div>
         </header>
 
-        {data.latestActivity && (
+        {latest && (
           <section className="mb-8">
             <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
               Most Recent Ride
             </h2>
               <a
-                href={`https://intervals.icu/activities/${data.latestActivity.id}`}
+                href={`https://intervals.icu/activities/${latest.id}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="block bg-gradient-to-r from-orange-500 to-red-500 rounded-xl p-6 text-white hover:opacity-90 transition-opacity"
@@ -203,28 +267,28 @@ export default function Dashboard() {
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                   <div>
                     <h3 className="text-xl font-bold mb-1">
-                      {data.latestActivity.name}
+                      {latest.name}
                     </h3>
                     <p className="text-white/80">
-                      {formatDate(data.latestActivity.date)} • {data.latestActivity.type}
+                      {formatDate(latest.date)} • {latest.type}
                     </p>
                   </div>
                   <div className="flex gap-6">
                     <div>
                       <div className="text-2xl font-bold">
-                        {(unitSystem === 'imperial' ? data.latestActivity.distance * 0.621371 : data.latestActivity.distance).toFixed(1)} {unitSystem === 'imperial' ? 'mi' : 'km'}
+                        {(unitSystem === 'imperial' ? latest.distance * 0.621371 : latest.distance).toFixed(1)} {unitSystem === 'imperial' ? 'mi' : 'km'}
                       </div>
                       <div className="text-sm text-white/80">Distance</div>
                     </div>
                     <div>
                       <div className="text-2xl font-bold">
-                        {formatDuration(data.latestActivity.movingTime)}
+                        {formatDuration(latest.movingTime)}
                       </div>
                       <div className="text-sm text-white/80">Duration</div>
                     </div>
                     <div>
                       <div className="text-2xl font-bold">
-                        {unitSystem === 'imperial' ? Math.round(data.latestActivity.elevation * 3.28084) : Math.round(data.latestActivity.elevation)} {unitSystem === 'imperial' ? 'ft' : 'm'}
+                        {unitSystem === 'imperial' ? Math.round(latest.elevation * 3.28084) : Math.round(latest.elevation)} {unitSystem === 'imperial' ? 'ft' : 'm'}
                       </div>
                       <div className="text-sm text-white/80">Elevation</div>
                     </div>
@@ -236,9 +300,9 @@ export default function Dashboard() {
 
         <section className="mb-8">
           <TrainingLoadCard
-            ctl={data.wellness?.ctl ?? null}
-            atl={data.wellness?.atl ?? null}
-            tsb={data.wellness?.tsb ?? null}
+            ctl={athlete?.wellness?.ctl ?? null}
+            atl={athlete?.wellness?.atl ?? null}
+            tsb={athlete?.wellness?.tsb ?? null}
           />
         </section>
 
@@ -327,11 +391,11 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <TrendsSection 
-            filter={rideFilter} 
-            startDate={dateRange.startDate} 
-            endDate={dateRange.endDate}
+          <TrendsSection
+            months={data.months}
             preset={dateRange.preset}
+            startDate={dateRange.startDate}
+            endDate={dateRange.endDate}
           />
         </div>
 

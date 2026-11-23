@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { kv } from '@vercel/kv';
 import type { Activity } from 'intervals-icu';
 import type { MonthlySummary } from './activity-stats';
