@@ -44,7 +44,7 @@ const dancingScript = Dancing_Script({
 });
 
 export const metadata: Metadata = {
-  title: "Enterprise Pedaling Intelligence Console",
+  title: "EpicPedal: Enterprise Pedaling Intelligence Console",
   description: "Your cycling training stats from intervals.icu",
 };
 
