@@ -2,23 +2,23 @@
 
 import { useState, useEffect } from 'react';
 import { DateRangeSelector } from '@/components/DateRangeSelector';
-import { DashboardCard, TrainingLoadCard, ZoneChart } from '@/components/DashboardCard';
+import { DashboardCard } from '@/components/DashboardCard';
+import { TrainingLoadCard } from '@/components/TrainingLoadCard';
+import { ZoneChart } from '@/components/ZoneChart';
+import { LatestRideCard, type LatestActivity } from '@/components/LatestRideCard';
 import { TrendsSection } from '@/components/TrendsSection';
 import { useSettings } from '@/components/SettingsContext';
 import { useDateRange, type DateRange } from '@/components/DateRangeContext';
 import { SettingsDialog } from '@/components/SettingsDialog';
+import {
+  convertDistance,
+  convertElevation,
+  distanceUnit,
+  elevationUnit,
+  speedUnit,
+  formatDuration,
+} from '@/helpers/units';
 import type { RideFilter } from '@/lib/activity-stats';
-
-interface LatestActivity {
-  id: string;
-  name: string;
-  date: string;
-  distance: number;
-  movingTime: number;
-  elevation: number;
-  load: number;
-  type: string;
-}
 
 // Always-current athlete data, independent of the selected date range.
 interface AthleteData {
@@ -52,22 +52,6 @@ interface RangeData {
   stats: PeriodStats;
   months: MonthEntry[];
   periodLabel: string;
-}
-
-function formatDuration(seconds: number): string {
-  const hours = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  if (hours > 0) return `${hours}h ${mins}m`;
-  return `${mins}m`;
-}
-
-function formatDate(dateStr: string): string {
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
 }
 
 // The trends window: the selected range for allTime/custom, the trailing
@@ -253,50 +237,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        {latest && (
-          <section className="mb-8">
-            <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
-              Most Recent Ride
-            </h2>
-              <a
-                href={`https://intervals.icu/activities/${latest.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block bg-gradient-to-r from-orange-500 to-red-500 rounded-xl p-6 text-white hover:opacity-90 transition-opacity"
-              >
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                  <div>
-                    <h3 className="text-xl font-bold mb-1">
-                      {latest.name}
-                    </h3>
-                    <p className="text-white/80">
-                      {formatDate(latest.date)} • {latest.type}
-                    </p>
-                  </div>
-                  <div className="flex gap-6">
-                    <div>
-                      <div className="text-2xl font-bold">
-                        {(unitSystem === 'imperial' ? latest.distance * 0.621371 : latest.distance).toFixed(1)} {unitSystem === 'imperial' ? 'mi' : 'km'}
-                      </div>
-                      <div className="text-sm text-white/80">Distance</div>
-                    </div>
-                    <div>
-                      <div className="text-2xl font-bold">
-                        {formatDuration(latest.movingTime)}
-                      </div>
-                      <div className="text-sm text-white/80">Duration</div>
-                    </div>
-                    <div>
-                      <div className="text-2xl font-bold">
-                        {unitSystem === 'imperial' ? Math.round(latest.elevation * 3.28084) : Math.round(latest.elevation)} {unitSystem === 'imperial' ? 'ft' : 'm'}
-                      </div>
-                      <div className="text-sm text-white/80">Elevation</div>
-                    </div>
-                  </div>
-                </div>
-              </a>
-            </section>
-          )}
+        {latest && <LatestRideCard latest={latest} />}
 
         <section className="mb-8">
           <TrainingLoadCard
@@ -324,37 +265,28 @@ export default function Dashboard() {
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
               {(() => {
-                const isImperial = unitSystem === 'imperial';
-                const distanceUnit = isImperial ? 'mi' : 'km';
-                const elevationUnit = isImperial ? 'ft' : 'm';
-                const speedUnit = isImperial ? 'mph' : 'km/h';
-                const displayDistance = isImperial
-                  ? stats.distance * 0.621371
-                  : stats.distance;
-                const displayElevation = isImperial
-                  ? stats.elevation * 3.28084
-                  : stats.elevation;
-                const avgSpeedMPS =
+                const displayDistance = convertDistance(stats.distance, unitSystem);
+                const displayElevation = convertElevation(stats.elevation, unitSystem);
+                // stats.distance is km and movingTime is seconds, so this is km/h;
+                // convertDistance applies the same factor for mph.
+                const avgSpeed =
                   stats.distance && stats.movingTime
                     ? stats.distance / (stats.movingTime / 3600)
                     : null;
-                const avgSpeedKPHR = (avgSpeedMPS ?? 0);
-                const displaySpeed = isImperial
-                  ? avgSpeedKPHR * 0.621371
-                  : avgSpeedKPHR;
+                const displaySpeed = avgSpeed != null ? convertDistance(avgSpeed, unitSystem) : null;
 
                 return (
                   <>
                     <DashboardCard
                       title="Distance"
                       value={displayDistance.toFixed(1)}
-                      unit={distanceUnit}
+                      unit={distanceUnit(unitSystem)}
                       subtitle={`${stats.activityCount} activities`}
                     />
                     <DashboardCard
                       title="Elevation"
                       value={displayElevation.toFixed(0)}
-                      unit={elevationUnit}
+                      unit={elevationUnit(unitSystem)}
                     />
                     <DashboardCard
                       title="Training Load"
@@ -363,8 +295,8 @@ export default function Dashboard() {
                     />
                     <DashboardCard
                       title="Avg Speed"
-                      value={avgSpeedMPS ? displaySpeed.toFixed(1) : null}
-                      unit={speedUnit}
+                      value={displaySpeed != null ? displaySpeed.toFixed(1) : null}
+                      unit={speedUnit(unitSystem)}
                     />
                     <DashboardCard
                       title="Total riding time"

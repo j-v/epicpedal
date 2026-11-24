@@ -2,21 +2,23 @@
 
 import { useState, useRef, useLayoutEffect, useCallback } from 'react';
 import { DayPicker } from 'react-day-picker';
-import { useDateRange, DatePreset } from './DateRangeContext';
+import { useDateRange, DatePreset, toISODate } from './DateRangeContext';
 import 'react-day-picker/style.css';
 
-const presets: { id: ChipId; label: string }[] = [
+// Chip buttons: most select a preset directly; two are UI-only expanders —
+// 'rollingMenu' opens the trailing-window submenu, 'customPicker' opens the
+// date inputs. Neither ever becomes the stored preset.
+type ChipAction = DatePreset | 'rollingMenu' | 'customPicker';
+
+const presets: { id: ChipAction; label: string }[] = [
   { id: 'today', label: 'Today' },
   { id: 'week', label: 'This Week' },
   { id: 'month', label: 'This Month' },
   { id: 'year', label: 'YTD' },
-  { id: 'rolling', label: 'Rolling' },
+  { id: 'rollingMenu', label: 'Rolling' },
   { id: 'allTime', label: 'All Time' },
-  { id: 'custom', label: 'Custom' },
+  { id: 'customPicker', label: 'Custom' },
 ];
-
-// 'rolling' is a UI-only container for the trailing-window presets.
-type ChipId = DatePreset | 'rolling';
 
 const ROLLING_PRESETS: { id: DatePreset; label: string }[] = [
   { id: 'last7', label: '7d' },
@@ -27,6 +29,11 @@ const ROLLING_PRESETS: { id: DatePreset; label: string }[] = [
 
 const isRollingPreset = (preset: DatePreset) =>
   preset === 'last7' || preset === 'last30' || preset === 'last90' || preset === 'last12m';
+
+const isChipActive = (chip: ChipAction, preset: DatePreset) =>
+  chip === preset ||
+  (chip === 'rollingMenu' && isRollingPreset(preset)) ||
+  (chip === 'customPicker' && preset === 'custom');
 
 export function DateRangeSelector() {
   const { dateRange, setPreset, setCustomRange } = useDateRange();
@@ -58,11 +65,11 @@ export function DateRangeSelector() {
     }
   }, [showEndPicker, applyOffset]);
 
-  const handlePresetClick = (preset: ChipId) => {
-    if (preset === 'rolling') {
+  const handlePresetClick = (preset: ChipAction) => {
+    if (preset === 'rollingMenu') {
       setShowCustomInputs(false);
       setShowRollingOptions(prev => !prev);
-    } else if (preset === 'custom') {
+    } else if (preset === 'customPicker') {
       setShowRollingOptions(false);
       setCustomStart(dateRange.startDate);
       setCustomEnd(dateRange.endDate);
@@ -88,27 +95,25 @@ export function DateRangeSelector() {
 
   const handleStartSelect = (date: Date | undefined) => {
     if (date) {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      const dateStr = `${year}-${month}-${day}`;
-      setCustomStart(dateStr);
+      setCustomStart(toISODate(date));
       setShowStartPicker(false);
     }
   };
 
   const handleEndSelect = (date: Date | undefined) => {
     if (date) {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      const dateStr = `${year}-${month}-${day}`;
-      setCustomEnd(dateStr);
+      setCustomEnd(toISODate(date));
       setShowEndPicker(false);
     }
   };
 
-  const isValidCustomRange = customStart && customEnd && customStart <= customEnd;
+  // Mirrors setCustomRange's validation: start <= end <= today. Without the
+  // end check, Apply on a future end date was silently rejected with no
+  // feedback.
+  const today = toISODate(new Date());
+  const isValidCustomRange = Boolean(
+    customStart && customEnd && customStart <= customEnd && customEnd <= today
+  );
 
   return (
     <div className="space-y-3">
@@ -118,8 +123,7 @@ export function DateRangeSelector() {
             key={preset.id}
             onClick={() => handlePresetClick(preset.id)}
             className={`px-4 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
-              dateRange.preset === preset.id ||
-              (preset.id === 'rolling' && isRollingPreset(dateRange.preset))
+              isChipActive(preset.id, dateRange.preset)
                 ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}

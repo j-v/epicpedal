@@ -1,19 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
-
-const ZONE_COLORS = [
-  '#9ca3af', // Z1 Active Recovery
-  '#3b82f6', // Z2 Endurance
-  '#22c55e', // Z3 Tempo
-  '#eab308', // Z4 Threshold
-  '#f97316', // Z5 VO2max
-  '#ef4444', // Z6 Anaerobic Capacity
-  '#991b1b', // Z7 Neuromuscular Power
-];
+import { usePrefersDark } from '@/helpers/usePrefersDark';
+import { ZONE_COLORS } from '@/helpers/zone-palette';
 
 const ZONE_LABELS = [
   'Z1 Active Recovery',
@@ -37,18 +28,10 @@ function toHours(seconds: number): number {
 }
 
 export function CombinedZoneTrendChart({ data }: CombinedZoneTrendChartProps) {
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    setIsDark(mediaQuery.matches);
-    const handler = (e: MediaQueryListEvent) => setIsDark(e.matches);
-    mediaQuery.addEventListener('change', handler);
-    return () => mediaQuery.removeEventListener('change', handler);
-  }, []);
+  const isDark = usePrefersDark();
 
   const gridColor = isDark ? '#334155' : '#e2e8f0';
-  const textColor = isDark ? '#94a3b8' : '#94a3b8';
+  const textColor = '#94a3b8';
 
   const chartData = data.map(d => {
     const point: Record<string, number | string> = { month: d.month };

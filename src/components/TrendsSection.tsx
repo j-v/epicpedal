@@ -3,6 +3,7 @@
 import { TrendChart } from '@/components/TrendChart';
 import { CombinedZoneTrendChart } from '@/components/CombinedZoneTrendChart';
 import { useSettings } from '@/components/SettingsContext';
+import { convertDistance, convertElevation, distanceUnit, elevationUnit } from '@/helpers/units';
 import type { DatePreset } from '@/components/DateRangeContext';
 
 interface MonthlyStats {
@@ -40,11 +41,10 @@ function getTrendsSubtitle(preset: DatePreset, startDate: string, endDate: strin
 
 export function TrendsSection({ months, preset, startDate, endDate }: TrendsSectionProps) {
   const { unitSystem } = useSettings();
-  const isImperial = unitSystem === 'imperial';
 
   const distanceData = months.map(m => ({
     month: m.month,
-    value: isImperial ? Math.round(m.distance * 0.621371 * 10) / 10 : m.distance,
+    value: Math.round(convertDistance(m.distance, unitSystem) * 10) / 10,
   }));
   const timeData = months.map(m => ({
     month: m.month,
@@ -56,7 +56,7 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
   }));
   const elevationData = months.map(m => ({
     month: m.month,
-    value: isImperial ? Math.round(m.elevation * 3.28084) : m.elevation,
+    value: Math.round(convertElevation(m.elevation, unitSystem)),
   }));
   const ridesData = months.map(m => ({
     month: m.month,
@@ -76,7 +76,7 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
           dataKey="value"
           color="#f97316"
           label="Distance"
-          unit={isImperial ? 'mi' : 'km'}
+          unit={distanceUnit(unitSystem)}
           subtitle={subtitle}
         />
         <TrendChart
@@ -100,7 +100,7 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
           dataKey="value"
           color="#0ea5e9"
           label="Elevation"
-          unit={isImperial ? 'ft' : 'm'}
+          unit={elevationUnit(unitSystem)}
           subtitle={subtitle}
         />
         <TrendChart

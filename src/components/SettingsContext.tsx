@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
 import type { RideFilter } from '@/lib/activity-stats';
 
-type UnitSystem = 'metric' | 'imperial';
+export type UnitSystem = 'metric' | 'imperial';
 
 interface SettingsContextType {
   unitSystem: UnitSystem;

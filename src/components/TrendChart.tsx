@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { usePrefersDark } from '@/helpers/usePrefersDark';
 
 interface TrendChartProps {
   data: { month: string; [key: string]: string | number }[];
@@ -13,18 +13,10 @@ interface TrendChartProps {
 }
 
 export function TrendChart({ data, dataKey, color, label, unit, subtitle }: TrendChartProps) {
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    setIsDark(mediaQuery.matches);
-    const handler = (e: MediaQueryListEvent) => setIsDark(e.matches);
-    mediaQuery.addEventListener('change', handler);
-    return () => mediaQuery.removeEventListener('change', handler);
-  }, []);
+  const isDark = usePrefersDark();
 
   const gridColor = isDark ? '#334155' : '#e2e8f0';
-  const textColor = isDark ? '#94a3b8' : '#94a3b8';
+  const textColor = '#94a3b8';
 
   return (
     <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">

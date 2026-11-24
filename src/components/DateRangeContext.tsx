@@ -28,7 +28,9 @@ interface DateRangeContextType {
 
 const STORAGE_KEY = 'bike-dashboard-date-range';
 
-function formatDate(date: Date): string {
+// Local date -> "YYYY-MM-DD" in the user's timezone. Shared with the
+// DateRangeSelector so date strings are built in exactly one way.
+export function toISODate(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
@@ -63,31 +65,31 @@ function subtractMonths(date: Date, months: number): Date {
 
 export function getDateRangeForPreset(preset: DatePreset): DateRange {
   const now = new Date();
-  const today = formatDate(now);
+  const today = toISODate(now);
   const todayObj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
   switch (preset) {
     case 'today':
       return { startDate: today, endDate: today, preset };
     case 'week':
-      return { startDate: formatDate(getStartOfWeek(todayObj)), endDate: today, preset };
+      return { startDate: toISODate(getStartOfWeek(todayObj)), endDate: today, preset };
     case 'month':
-      return { startDate: formatDate(getStartOfMonth(todayObj)), endDate: today, preset };
+      return { startDate: toISODate(getStartOfMonth(todayObj)), endDate: today, preset };
     case 'year':
       return { startDate: `${now.getFullYear()}-01-01`, endDate: today, preset };
     // Rolling windows are inclusive: today plus the previous n-1 days.
     case 'last7':
-      return { startDate: formatDate(addDays(todayObj, -6)), endDate: today, preset };
+      return { startDate: toISODate(addDays(todayObj, -6)), endDate: today, preset };
     case 'last30':
-      return { startDate: formatDate(addDays(todayObj, -29)), endDate: today, preset };
+      return { startDate: toISODate(addDays(todayObj, -29)), endDate: today, preset };
     case 'last90':
-      return { startDate: formatDate(addDays(todayObj, -89)), endDate: today, preset };
+      return { startDate: toISODate(addDays(todayObj, -89)), endDate: today, preset };
     case 'last12m':
-      return { startDate: formatDate(subtractMonths(todayObj, 12)), endDate: today, preset };
+      return { startDate: toISODate(subtractMonths(todayObj, 12)), endDate: today, preset };
     case 'allTime':
       return { startDate: '2020-01-01', endDate: today, preset };
     default:
-      return { startDate: formatDate(getStartOfWeek(todayObj)), endDate: today, preset: 'week' };
+      return { startDate: toISODate(getStartOfWeek(todayObj)), endDate: today, preset: 'week' };
   }
 }
 
