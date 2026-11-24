@@ -278,6 +278,9 @@ button.mtb-box:active { box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0
   padding: 14px 20px;
   border-color: var(--topbar-border);
   box-shadow: inset 0 1px 0 var(--topbar-sheen), inset 0 -1px 0 rgba(110, 160, 200, 0.1), var(--panel-shadow);
+  /* The tool buttons up here grow bubble help below themselves; the
+     panel's default clip would cut those bubbles off. */
+  overflow: visible;
 }
 .logo {
   flex: none;
@@ -306,6 +309,17 @@ html[data-theme="dark"] .logo { filter: invert(1); }
   padding-left: 14px;
   border-left: 1px solid var(--grid-line);
   min-width: 0;
+}
+
+/* Header tools (GitHub, About) pinned to the banner's right edge. When the
+   bar wraps they take their own right-aligned line instead of squeezing
+   the title block. */
+.topbar-actions {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Segmented pill control (ride filter) — frosted glass by day, black bar
@@ -559,13 +573,38 @@ html[data-theme="dark"] button.date-chip:hover { filter: brightness(1.3); }
 .ride-title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
 /* The ride title links out to intervals.icu as an old-web hyperlink:
    Netscape's link/visited/active trio (blue, purple, red flash), always
-   underlined. Phosphor night keeps the same three-state joke in green. */
-.ride-link { color: #0000ee; text-decoration: underline; }
-.ride-link:visited { color: #551a8b; }
-.ride-link:active { color: #ff0000; }
-html[data-theme="dark"] .ride-link { color: #8fe8a4; }
-html[data-theme="dark"] .ride-link:visited { color: #4dd97d; }
-html[data-theme="dark"] .ride-link:active { color: #d8ffe8; }
+   underlined. Phosphor night keeps the same three-state joke in green.
+   .classic-link is the same web-relic link for prose (the About box). */
+.ride-link,
+.classic-link { color: #0000ee; text-decoration: underline; }
+.ride-link:visited,
+.classic-link:visited { color: #551a8b; }
+.ride-link:active,
+.classic-link:active { color: #ff0000; }
+html[data-theme="dark"] .ride-link,
+html[data-theme="dark"] .classic-link { color: #8fe8a4; }
+html[data-theme="dark"] .ride-link:visited,
+html[data-theme="dark"] .classic-link:visited { color: #4dd97d; }
+html[data-theme="dark"] .ride-link:active,
+html[data-theme="dark"] .classic-link:active { color: #d8ffe8; }
+
+/* ---- About dialog copy ---- */
+.about-copy {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.about-copy p + p { margin-top: 12px; }
+.about-meta {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--grid-line);
+  font-family: var(--font-vt323), monospace;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
 .ride-date {
   font-size: 10px;
   text-transform: uppercase;
@@ -681,14 +720,43 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
   color: var(--text-muted);
 }
 
-/* Header should not crowd itself on small screens. With flat topbar items,
-   natural flex-wrap does the work: at narrow widths the controls drop to
-   their own row first; only below ~400px does the edition column itself
-   wrap under the title. No engine-dependent intra-container wrap, no
-   arbitrary breakpoint forcing the column down. */
+/* Header type and padding relax on small screens. Above the phone
+   breakpoint the flat topbar items still wrap naturally; phones get the
+   pinned top-right stack below. */
 @media (max-width: 560px) {
   .topbar h1 { font-size: 13px; }
   .topbar { padding: 12px 14px; }
+}
+
+/* Phones: keep the header tools on the banner's first row, stacked
+   top-right (info above repo) rather than dropping them under the title.
+   The edition column gives up width first and ellipsizes its lines, so the
+   buttons always win. */
+@media (max-width: 480px) {
+  .topbar { flex-wrap: nowrap; }
+  .topbar-actions {
+    flex-direction: column-reverse;
+    align-self: flex-start;
+    gap: 6px;
+  }
+  /* Slightly larger targets for thumbs; the pair stays logo-height. */
+  .topbar-actions .tool-btn {
+    width: 34px;
+    height: 30px;
+  }
+  .title-side {
+    flex: 0 1 auto;
+    overflow: hidden;
+  }
+  .title-side > * {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* No hover on touch, and a bubble under the top button would cover the
+     button below it anyway. */
+  .topbar-actions .tool-btn[data-tip]::after { display: none; }
 }
 
 /* ---- Ink helpers (token-driven text colors) ---- */

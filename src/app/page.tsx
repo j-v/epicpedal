@@ -13,6 +13,7 @@ import type { SyncReport } from '@/lib/sync-types';
 import { useSettings } from '@/components/SettingsContext';
 import { useDateRange, type DateRange } from '@/components/DateRangeContext';
 import { SettingsDialogHost } from '@/components/SettingsDialogHost';
+import { TopbarActions } from '@/components/TopbarActions';
 import MatrixRain from '@/components/MatrixRain';
 import { APP_VERSION } from '@/lib/version';
 import {
@@ -328,6 +329,7 @@ export default function Dashboard() {
                 SERVICE PACK {APP_VERSION}
               </span>
             </div>
+            <TopbarActions />
           </div>
           <div className="dither" />
 
