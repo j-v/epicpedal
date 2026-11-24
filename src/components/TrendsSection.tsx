@@ -1,8 +1,10 @@
 'use client';
 
+import { useMemo } from 'react';
 import { TrendChart } from '@/components/TrendChart';
 import { CombinedZoneTrendChart } from '@/components/CombinedZoneTrendChart';
 import { useSettings } from '@/components/SettingsContext';
+import { usePrefersDark } from '@/helpers/usePrefersDark';
 import { convertDistance, convertElevation, distanceUnit, elevationUnit } from '@/helpers/units';
 import type { DatePreset } from '@/components/DateRangeContext';
 
@@ -23,6 +25,26 @@ interface TrendsSectionProps {
   endDate: string;
 }
 
+// Trend line strokes: era hues by day, desaturated phosphor-family hues by
+// night. SVG stroke attributes cannot consume CSS variables, so the pair is
+// selected in JS with the usePrefersDark hook.
+const TREND_COLORS = {
+  light: {
+    distance: '#ef7d22',
+    time: '#3fa14e',
+    load: '#e8b32e',
+    elevation: '#2b9fd8',
+    rides: '#dd4038',
+  },
+  dark: {
+    distance: '#c7a28c', // terracotta
+    time: '#74b492', // soft phosphor
+    load: '#aab494', // olive
+    elevation: '#779d91', // muted teal
+    rides: '#c4b78b', // muted amber
+  },
+} as const;
+
 function formatHours(seconds: number): number {
   return Math.round(seconds / 3600 * 10) / 10;
 }
@@ -41,40 +63,46 @@ function getTrendsSubtitle(preset: DatePreset, startDate: string, endDate: strin
 
 export function TrendsSection({ months, preset, startDate, endDate }: TrendsSectionProps) {
   const { unitSystem } = useSettings();
+  const isDark = usePrefersDark();
+  const trendColors = isDark ? TREND_COLORS.dark : TREND_COLORS.light;
 
-  const distanceData = months.map(m => ({
-    month: m.month,
-    value: Math.round(convertDistance(m.distance, unitSystem) * 10) / 10,
-  }));
-  const timeData = months.map(m => ({
-    month: m.month,
-    value: formatHours(m.movingTime),
-  }));
-  const loadData = months.map(m => ({
-    month: m.month,
-    value: m.load,
-  }));
-  const elevationData = months.map(m => ({
-    month: m.month,
-    value: Math.round(convertElevation(m.elevation, unitSystem)),
-  }));
-  const ridesData = months.map(m => ({
-    month: m.month,
-    value: m.activityCount,
-  }));
+  // Stable identities: a theme switch only changes isDark, so the chart data
+  // (and the recharts work keyed on it) should not be rebuilt.
+  const { distanceData, timeData, loadData, elevationData, ridesData } = useMemo(() => ({
+    distanceData: months.map(m => ({
+      month: m.month,
+      value: Math.round(convertDistance(m.distance, unitSystem) * 10) / 10,
+    })),
+    timeData: months.map(m => ({
+      month: m.month,
+      value: formatHours(m.movingTime),
+    })),
+    loadData: months.map(m => ({
+      month: m.month,
+      value: m.load,
+    })),
+    elevationData: months.map(m => ({
+      month: m.month,
+      value: Math.round(convertElevation(m.elevation, unitSystem)),
+    })),
+    ridesData: months.map(m => ({
+      month: m.month,
+      value: m.activityCount,
+    })),
+  }), [months, unitSystem]);
 
   const subtitle = getTrendsSubtitle(preset, startDate, endDate);
 
   return (
     <section className="mb-8">
-      <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
-        Trends
-      </h2>
+      <div className="section-head">
+        <h2>Trends</h2>
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <TrendChart
           data={distanceData}
           dataKey="value"
-          color="#f97316"
+          color={trendColors.distance}
           label="Distance"
           unit={distanceUnit(unitSystem)}
           subtitle={subtitle}
@@ -82,7 +110,7 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
         <TrendChart
           data={timeData}
           dataKey="value"
-          color="#22c55e"
+          color={trendColors.time}
           label="Riding Time"
           unit="hrs"
           subtitle={subtitle}
@@ -90,7 +118,7 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
         <TrendChart
           data={loadData}
           dataKey="value"
-          color="#a855f7"
+          color={trendColors.load}
           label="Training Load"
           unit="TSS"
           subtitle={subtitle}
@@ -98,7 +126,7 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
         <TrendChart
           data={elevationData}
           dataKey="value"
-          color="#0ea5e9"
+          color={trendColors.elevation}
           label="Elevation"
           unit={elevationUnit(unitSystem)}
           subtitle={subtitle}
@@ -106,7 +134,7 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
         <TrendChart
           data={ridesData}
           dataKey="value"
-          color="#f43f5e"
+          color={trendColors.rides}
           label="Rides"
           unit="rides"
           subtitle={subtitle}

@@ -29,7 +29,7 @@ interface DateRangeContextType {
 const STORAGE_KEY = 'bike-dashboard-date-range';
 
 // Local date -> "YYYY-MM-DD" in the user's timezone. Shared with the
-// DateRangeSelector so date strings are built in exactly one way.
+// ControlStrip so date strings are built in exactly one way.
 export function toISODate(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');

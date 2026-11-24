@@ -16,6 +16,11 @@ if (!useKV) {
   console.warn('KV not configured; using in-memory cache');
 }
 
+/** Which store is backing the cache — surfaced in sync diagnostics. */
+export function getCacheBackend(): 'vercel-kv' | 'memory' {
+  return useKV ? 'vercel-kv' : 'memory';
+}
+
 const memoryCache = new Map<string, unknown>();
 
 async function get<T>(key: string): Promise<T | null> {

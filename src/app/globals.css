@@ -1,30 +1,702 @@
 @import "tailwindcss";
 
+/* ============================================================
+   EPIC GLASS HYBRID v0.4 — Frutiger Aero corporate glass as the
+   base, Windows 3.1 heritage chrome popping out, and a subdued
+   phosphor-green DOS dark mode. The dark tokens live on
+   html[data-theme="dark"]: the pre-paint init script in
+   layout.tsx sets that attribute from the stored theme mode
+   (Daylight / Phosphor / Auto), and the settings provider keeps
+   it in sync — there is no prefers-color-scheme media query
+   anymore, so manual picks never flash and auto still tracks the
+   OS scheme.
+   ============================================================ */
+
 :root {
+  color-scheme: light;
+  /* Daylight */
+  --text-primary: #0e2f4d;
+  --text-secondary: #33607f;
+  --text-muted: #5d85a3;
+  --accent: #2b9fd8;
+  --accent-bright: #7fd4f5;
+  --accent-deep: #1f8fc4;
+  --chassis: #c3c7cb;
+  --hi: #ffffff;
+  --sh: #7c7c7c;
+  --outline: #000000;
+  --title-bg: #000080;
+  --title-fg: #ffffff;
+  --title-inact-bg: #7a8794;
+  --title-inact-fg: #f0f4f7;
+  --panel-border: rgba(255, 255, 255, 0.85);
+  --panel-bg-top: rgba(255, 255, 255, 0.82);
+  --panel-bg-bottom: rgba(255, 255, 255, 0.55);
+  --panel-shadow: 0 10px 30px rgba(23, 69, 107, 0.16), 0 2px 8px rgba(23, 69, 107, 0.08);
+  --topbar-border: rgba(138, 170, 200, 0.65);
+  --topbar-sheen: rgba(255, 255, 255, 0.38);
+  --plot-bg: #ffffff;
+  --grid-line: rgba(18, 58, 92, 0.12);
+  --chart-fit: #123a5c;
+  --chart-fat: #2b9fd8;
+  --chart-form: #3fa14e;
+  --dith1: #8fc3e8;
+  --dith2: #bfe3f7;
+  --press1: #b7bcc0;
+  --press2: #cdd1d4;
+  --sb-ink: #123a5c;
+  --tool-ink: #123a5c;
+  --marker-start: #3fa14e;
+  --marker-end: #e05a50;
+  --value-glow: none;
+  /* App-level aliases for Tailwind's background/foreground colors. */
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0e2f4d;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-ubuntu);
+  --font-mono: var(--font-ubuntu-mono);
+  --font-vt323: var(--font-vt323);
+  --font-instrument-serif: var(--font-instrument-serif);
+  --font-dancing-script: var(--font-dancing-script);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html[data-theme="dark"] {
+  /* Phosphor: the ink and edges glow green, the surfaces stay charcoal.
+     Keeping saturation in the foreground/text layer preserves the terminal
+     character without flooding the whole screen with green. */
+  color-scheme: dark;
+  --text-primary: #b9f2c9;
+  --text-secondary: #87c999;
+  --text-muted: #639b73;
+  --accent: #4dd97d;
+  --accent-bright: #9cf7b6;
+  --accent-deep: #3fae63;
+  --chassis: #161b18;
+  --hi: #3b4740;
+  --sh: #050806;
+  --outline: #030504;
+  --title-bg: #2b4636;
+  --title-fg: #b9ebc8;
+  --title-inact-bg: #2b352e;
+  --title-inact-fg: #8dbb9b;
+  --panel-border: rgba(95, 225, 145, 0.28);
+  --panel-bg-top: #111613;
+  --panel-bg-bottom: #0b100d;
+  --panel-shadow: 0 12px 34px rgba(0, 4, 2, 0.6), 0 2px 10px rgba(0, 4, 2, 0.45);
+  --plot-bg: #060a08;
+  --grid-line: rgba(90, 205, 130, 0.16);
+  --chart-fit: #c5f2d1;
+  --chart-fat: #4dd97d;
+  --chart-form: #8fd3a4;
+  --dith1: #1b211d;
+  --dith2: #0e1310;
+  --press1: #1d2821;
+  --press2: #2e4135;
+  --sb-ink: #a8e8bd;
+  --tool-ink: #a8e8bd;
+  --marker-start: #4dd97d;
+  --marker-end: #b9f2c9;
+  --value-glow: 0 0 16px rgba(80, 240, 140, 0.24);
+  --topbar-border: rgba(95, 225, 145, 0.24);
+  --topbar-sheen: rgba(255, 255, 255, 0.08);
+  --background: #0b100d;
+  --foreground: #b9f2c9;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-ubuntu), "Segoe UI", "Frutiger", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  color: var(--text-primary);
+  background:
+    radial-gradient(1100px 560px at 82% -12%, rgba(255, 255, 255, 0.55), transparent 62%),
+    radial-gradient(900px 520px at 8% 112%, rgba(163, 230, 177, 0.38), transparent 60%),
+    linear-gradient(180deg, #9cc9e8 0%, #c9e8f7 42%, #dff1e4 100%);
+  background-attachment: fixed;
 }
 
+html[data-theme="dark"] body {
+  background:
+    radial-gradient(900px 480px at 50% -8%, rgba(125, 160, 140, 0.09), transparent 62%),
+    linear-gradient(180deg, #040605 0%, #0a0f0c 55%, #0c1410 100%);
+  background-attachment: fixed;
+}
+
+/* Subtle CRT scanlines, only in dark mode */
+html[data-theme="dark"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.13) 0 1px, transparent 1px 3px);
+  z-index: 999;
+}
+
+/* ---- Decorative bubbles (faint, Frutiger mood) ---- */
+.bubble {
+  position: fixed;
+  bottom: -60px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.05) 64%, transparent 72%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  animation: rise linear infinite;
+}
+@keyframes rise {
+  from { transform: translateY(0); }
+  to { transform: translateY(-118vh); }
+}
+
+/* Phosphor theme trades the bubbles for a faint falling-numbers field. */
+html[data-theme="dark"] .bubble { display: none; }
+.matrix-rain {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  display: none;
+}
+html[data-theme="dark"] .matrix-rain { display: block; }
+/* Reduced motion: drop the animated backdrop layers entirely — the bubbles
+   rise and the rain falls; neither carries information. */
+@media (prefers-reduced-motion: reduce) {
+  .bubble { display: none; }
+  html[data-theme="dark"] .matrix-rain { display: none; }
+}
+
+/* ---- Glass panel (Frutiger) ---- */
+.panel {
+  background: linear-gradient(180deg, var(--panel-bg-top), var(--panel-bg-bottom));
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(110, 160, 200, 0.16), var(--panel-shadow);
+  overflow: hidden;
+}
+/* Flat DOS chassis at night: no frosted glass */
+html[data-theme="dark"] .panel {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Grid items stretch to their row's tallest item by default, which would
+   leave a collapsed window looking full-height when it has row-mates. */
+.panel.is-collapsed { align-self: start; }
+
+/* ---- MDI document groups: subtle parent windows ----
+   Thin outline border + faint aero glass, the way a 3.1 MDI parent
+   frames its children — but receding behind the glass child panels. */
+.mdi-window {
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(6px) saturate(1.15);
+  backdrop-filter: blur(6px) saturate(1.15);
+  overflow: hidden;
+}
+/* Flat at night, like the panels it contains. */
+html[data-theme="dark"] .mdi-window {
+  background: rgba(100, 225, 150, 0.05);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.mdi-body { padding: 14px; }
+.mdi-body > *:last-child { margin-bottom: 0; }
+
+/* ---- 3.1 heritage chrome ---- */
+/* .mtb — "mini title bar", the mockups' shorthand. Rendered by
+   MiniTitleBar.tsx: .mtb-name is the bar's title, .mtb-box the toggle. */
+.mtb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  line-height: 1.1;
+  background: var(--title-bg);
+  color: var(--title-fg);
+  font-family: var(--font-vt323), monospace;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  user-select: none;
+}
+.mtb-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mtb-box {
+  flex: none;
+  width: 17px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--chassis);
+  border: 1px solid var(--outline);
+  box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--sh);
+}
+.mtb-box svg rect,
+.mtb-box svg path {
+  fill: var(--tool-ink);
+}
+.mtb.gray {
+  background: var(--chassis);
+  color: var(--sb-ink);
+  border-bottom: 1px solid var(--sh);
+}
+button.mtb-box { cursor: pointer; }
+button.mtb-box:active { box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0 var(--hi); }
+
+.bevel-out {
+  background: var(--chassis);
+  border: 1px solid var(--outline);
+  box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--sh);
+}
+.plot {
+  background: var(--plot-bg);
+  border: 1px solid var(--outline);
+  box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0 var(--hi);
+  border-radius: 4px;
+}
+
+/* ---- Header / top banner ---- */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 20px;
+  border-color: var(--topbar-border);
+  box-shadow: inset 0 1px 0 var(--topbar-sheen), inset 0 -1px 0 rgba(110, 160, 200, 0.1), var(--panel-shadow);
+}
+.logo {
+  flex: none;
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+html[data-theme="dark"] .logo { filter: invert(1); }
+.topbar h1 {
+  flex: none;
+  font-family: var(--font-instrument-serif), Georgia, serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.22;
+  letter-spacing: 0.02em;
+}
+.topbar h1 > span { display: block; }
+/* Tighten just the logo-to-title gap; leave the other topbar gaps as they are. */
+.topbar .logo + h1 { margin-left: -12px; }
+.title-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 14px;
+  border-left: 1px solid var(--grid-line);
+  min-width: 0;
+}
+
+/* Segmented pill control (ride filter) — frosted glass by day, black bar
+   at night (recessed field against the phosphor chassis). */
+.seg {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 1px 3px rgba(23, 69, 107, 0.12);
+}
+html[data-theme="dark"] .seg {
+  background: #000000;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.seg-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 4px 12px;
+  line-height: 1.1;
+  font-family: var(--font-vt323), monospace;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+html[data-theme="dark"] .seg-btn {
+  /* Inactive labels need light ink on the black bar. */
+  color: rgba(255, 255, 255, 0.62);
+}
+.seg-btn.active {
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(10, 60, 100, 0.45);
+  background: linear-gradient(180deg, #8fd8f6 0%, #4db2e2 48%, #2b9fd8 52%, #1f8fc4 100%);
+  border-color: #1a7fb0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -6px 12px rgba(10, 60, 100, 0.2), 0 2px 6px rgba(23, 69, 107, 0.28);
+}
+
+/* ---- Dither band: where the modern gradient remembers its 16-color roots ---- */
+.dither {
+  height: 8px;
+  /* Bottom margin clears the control strip that sits under the banner. */
+  margin: 14px 4px 20px;
+  background: conic-gradient(var(--dith1) 25%, var(--dith2) 0 50%, var(--dith1) 0 75%, var(--dith2) 0);
+  background-size: 4px 4px;
+  border-radius: 2px;
+}
+
+/* The "special edition" flourish beside the header title. */
+.edition-script {
+  font-family: var(--font-dancing-script), cursive;
+  font-size: 18px;
+  line-height: 1.3;
+  color: var(--accent);
+}
+
+/* ---- 3.1 control strip ---- */
+.ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+.tool-btn {
+  flex: none;
+  width: 30px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: var(--chassis);
+  color: var(--tool-ink);
+  border: 1px solid var(--outline);
+  border-radius: 4px;
+  box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--sh);
+  cursor: pointer;
+  padding: 0;
+}
+.tool-btn:active { box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0 var(--hi); }
+.tool-btn:active svg { transform: translate(1px, 1px); }
+.tool-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- Bubble help: the icon-only tool buttons announce themselves ----
+   Pure CSS from data-tip — nothing to mount or keep in sync; shows on
+   hover and keyboard focus. The pale-yellow hint is straight 3.1/95
+   furniture and stays yellow in both themes: the sync log already
+   speaks that yellow, so the one literal relic earns its keep. */
+.tool-btn[data-tip] { position: relative; }
+.tool-btn[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translate(-50%, 2px);
+  z-index: 40;
+  padding: 4px 10px;
+  white-space: nowrap;
+  font-family: var(--font-vt323), monospace;
+  font-size: 14px;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #101010;
+  background: #ffffe1;
+  border: 1px solid #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease 250ms, transform 120ms ease 250ms;
+}
+.tool-btn[data-tip]:hover::after,
+.tool-btn[data-tip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.tb-sep {
+  flex: none;
+  width: 2px;
+  height: 22px;
+  box-shadow: inset 1px 0 0 var(--sh), inset -1px 0 0 var(--hi);
+  margin: 0 4px;
+}
+
+.chunk {
+  font-family: var(--font-vt323), monospace;
+  font-size: 14px;
+  line-height: 1.1;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sb-ink);
+  background: var(--chassis);
+  border: 1px solid var(--outline);
+  border-radius: 4px;
+  box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--sh);
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.chunk:hover { box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--sh), 0 0 0 2px rgba(43, 159, 216, 0.35); }
+.chunk.on {
+  box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0 var(--hi);
+  background: conic-gradient(var(--press1) 25%, var(--press2) 0 50%, var(--press1) 0 75%, var(--press2) 0);
+  background-size: 4px 4px;
+  color: var(--text-primary);
+}
+
+.aqua-btn {
+  font-family: var(--font-vt323), monospace;
+  font-size: 14px;
+  line-height: 1.1;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(10, 60, 100, 0.45);
+  background: linear-gradient(180deg, #8fd8f6 0%, #4db2e2 48%, #2b9fd8 52%, #1f8fc4 100%);
+  border: 1px solid #1a7fb0;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -6px 12px rgba(10, 60, 100, 0.2), 0 2px 6px rgba(23, 69, 107, 0.28);
+  padding: 6px 16px;
+  cursor: pointer;
+}
+.aqua-btn:active { box-shadow: inset 0 2px 6px rgba(10, 60, 100, 0.35); }
+.aqua-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Phosphor glossy buttons at night: the aqua gradients go green. */
+html[data-theme="dark"] .aqua-btn,
+html[data-theme="dark"] .seg-btn.active {
+  background: linear-gradient(180deg, #a5f0bc 0%, #6dd88f 48%, #4cc472 52%, #379654 100%);
+  border-color: #3f8a56;
+  text-shadow: 0 1px 1px rgba(10, 50, 25, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -6px 12px rgba(20, 40, 28, 0.18), 0 2px 6px rgba(0, 8, 4, 0.4);
+}
+
+/* Range indicator: flows inline right after the strip's buttons; when the
+   row is full it wraps onto its own line, justified left — never pinned
+   to the strip's right edge. */
+.date-chip {
+  font-family: var(--font-ubuntu-mono), monospace;
+  font-size: 12px;
+  color: var(--text-primary);
+  background: var(--plot-bg);
+  border: 1px solid var(--outline);
+  border-radius: 4px;
+  box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0 var(--hi);
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+button.date-chip { cursor: pointer; }
+button.date-chip:hover { filter: brightness(0.97); }
+html[data-theme="dark"] button.date-chip:hover { filter: brightness(1.3); }
+
+/* ---- Section heads: small-caps + aqua underline ---- */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+  margin-bottom: 14px;
+}
+.section-head h2 {
+  position: relative;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--text-primary);
+  padding-bottom: 8px;
+}
+.section-head h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 46px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent-bright), var(--accent-deep));
+}
+.section-sub {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+  padding-bottom: 8px;
+}
+
+/* ---- Stat card bodies ---- */
+.card-body { padding: 18px 20px; }
+.card-value-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.card-value {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--value-glow);
+}
+.card-unit { font-size: 16px; font-weight: 500; color: var(--text-muted); }
+.card-sub { margin-top: 8px; font-size: 12px; color: var(--text-muted); }
+
+/* ---- Sunken metric fields (latest ride, training load) ---- */
+.ride-body { padding: 18px 20px; }
+.ride-title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
+/* The ride title links out to intervals.icu as an old-web hyperlink:
+   Netscape's link/visited/active trio (blue, purple, red flash), always
+   underlined. Phosphor night keeps the same three-state joke in green. */
+.ride-link { color: #0000ee; text-decoration: underline; }
+.ride-link:visited { color: #551a8b; }
+.ride-link:active { color: #ff0000; }
+html[data-theme="dark"] .ride-link { color: #8fe8a4; }
+html[data-theme="dark"] .ride-link:visited { color: #4dd97d; }
+html[data-theme="dark"] .ride-link:active { color: #d8ffe8; }
+.ride-date {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+  margin: 3px 0 14px;
+}
+.ride-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.m-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--text-muted);
+}
+.m-field {
+  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  padding: 6px 10px;
+}
+.m-value {
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--value-glow);
+}
+.m-unit { font-size: 10px; color: var(--text-muted); text-transform: uppercase; }
+
+/* TSB form band colors: era hues by day, phosphor-harmonized hues by night. */
+.tsb-trans { color: #9a6b0f; }
+.tsb-fresh { color: var(--accent-deep); }
+.tsb-neutral { color: var(--text-secondary); }
+.tsb-optimal { color: #2f7d3c; }
+.tsb-risk { color: #c7352c; }
+html[data-theme="dark"] .tsb-trans { color: #d2c47a; }
+html[data-theme="dark"] .tsb-fresh { color: #6cd6bb; }
+html[data-theme="dark"] .tsb-neutral { color: #87c999; }
+html[data-theme="dark"] .tsb-optimal { color: #4dd97d; }
+html[data-theme="dark"] .tsb-risk { color: #f0a08a; }
+.ink-danger { color: #c7352c; }
+html[data-theme="dark"] .ink-danger { color: #f59a86; }
+
+/* ---- Charts ---- */
+.z1 { background: linear-gradient(180deg, #c3cfda 0%, #97aabb 60%, #8296a8 100%); }
+.z2 { background: linear-gradient(180deg, #7ccbf5 0%, #2b9fd8 60%, #2389bd 100%); }
+.z3 { background: linear-gradient(180deg, #82d98c 0%, #3fa14e 60%, #358c43 100%); }
+.z4 { background: linear-gradient(180deg, #f8dc82 0%, #e8b32e 60%, #d29f21 100%); }
+.z5 { background: linear-gradient(180deg, #f9b47b 0%, #ef7d22 60%, #dd6d13 100%); }
+.z6 { background: linear-gradient(180deg, #f28c7f 0%, #dd4038 60%, #cc362e 100%); }
+.z7 { background: linear-gradient(180deg, #bd6a60 0%, #7e2a28 60%, #6d2321 100%); }
+
+/* Desaturated cool-to-warm zone ramp at night: the hue order survives,
+   but every rung is pulled toward neutral so green no longer dominates. */
+html[data-theme="dark"] .z1 { background: linear-gradient(180deg, #626a64 0%, #4b544e 60%, #3d453f 100%); }
+html[data-theme="dark"] .z2 { background: linear-gradient(180deg, #779d91 0%, #5b8378 60%, #496a61 100%); }
+html[data-theme="dark"] .z3 { background: linear-gradient(180deg, #86ab93 0%, #66977a 60%, #52795f 100%); }
+html[data-theme="dark"] .z4 { background: linear-gradient(180deg, #aab494 0%, #889473 60%, #707b5f 100%); }
+html[data-theme="dark"] .z5 { background: linear-gradient(180deg, #c4b78b 0%, #a29770 60%, #867b5b 100%); }
+html[data-theme="dark"] .z6 { background: linear-gradient(180deg, #c7a18a 0%, #a67f68 60%, #896752 100%); }
+html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d0c8b8 60%, #b8b0a0 100%); }
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-vt323), monospace;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.legend-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Recharts chrome: grid lines and terminal-font axis labels, themed via CSS so
+   both modes stay coherent without JS color switching. Recharts sets these
+   as SVG presentation attributes, which CSS overrides. Note: since recharts
+   3.x, tick labels render inside zIndex layer groups OUTSIDE the
+   .recharts-cartesian-axis group — so target the tick <text> element's own
+   class directly (the descendant selector stays as a fallback for other
+   DOM shapes). */
+.epic-chart .recharts-cartesian-grid line { stroke: var(--grid-line); }
+.epic-chart .recharts-cartesian-axis-line { stroke: var(--grid-line); }
+.epic-chart .recharts-cartesian-axis text,
+.epic-chart .recharts-cartesian-axis-tick-value {
+  fill: var(--text-muted);
+  font-family: var(--font-vt323), monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.chart-sub {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+}
+
+/* Header should not crowd itself on small screens. With flat topbar items,
+   natural flex-wrap does the work: at narrow widths the controls drop to
+   their own row first; only below ~400px does the edition column itself
+   wrap under the title. No engine-dependent intra-container wrap, no
+   arbitrary breakpoint forcing the column down. */
+@media (max-width: 560px) {
+  .topbar h1 { font-size: 13px; }
+  .topbar { padding: 12px 14px; }
+}
+
+/* ---- Ink helpers (token-driven text colors) ---- */
+.text-ink { color: var(--text-primary); }
+.text-ink-2 { color: var(--text-secondary); }
+.text-ink-muted { color: var(--text-muted); }
+
+/* ---- Utility kept from the previous theme ---- */
 .scrollbar-hide {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -33,11 +705,12 @@ body {
   display: none;
 }
 
-/* Custom date picker styles — light defaults, dark via prefers-color-scheme,
-   matching the popover panel (bg-white dark:bg-slate-800). */
+/* Custom date picker styles — light defaults, dark via html[data-theme="dark"],
+   matching the glass popover panel. Accents retinted from #3b82f6 to the
+   theme's aqua. */
 .rdp-root {
-  --rdp-accent-color: #3b82f6;
-  --rdp-accent-background-color: #eff6ff;
+  --rdp-accent-color: var(--accent);
+  --rdp-accent-background-color: #e3f2fb;
   padding: 8px;
 }
 
@@ -112,14 +785,14 @@ body {
 }
 
 .rdp-selected .rdp-day_button {
-  background: #3b82f6;
+  background: var(--accent);
   color: #ffffff;
   border: none;
 }
 
 .rdp-today:not(.rdp-outside) .rdp-day_button {
   font-weight: 700;
-  color: #2563eb;
+  color: var(--accent-deep);
 }
 
 .rdp-outside .rdp-day_button {
@@ -130,68 +803,169 @@ body {
   opacity: 0.4;
 }
 
-@media (prefers-color-scheme: dark) {
-  .rdp-root {
-    --rdp-accent-background-color: #334155;
-  }
+html[data-theme="dark"] .rdp-root {
+  --rdp-accent-background-color: #1d2821;
+}
 
-  .rdp-months {
-    background: linear-gradient(135deg, #1e3a5f 0%, #1e293b 100%);
-  }
+html[data-theme="dark"] .rdp-months {
+  background: linear-gradient(135deg, #181f1b 0%, #0d1310 100%);
+}
 
-  .rdp-month_grid {
-    background: rgba(30, 41, 59, 0.8);
-  }
+html[data-theme="dark"] .rdp-month_grid {
+  background: rgba(14, 18, 15, 0.8);
+}
 
-  .rdp-button_next,
-  .rdp-button_previous {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.15);
-    color: #e2e8f0;
-  }
+html[data-theme="dark"] .rdp-button_next,
+html[data-theme="dark"] .rdp-button_previous {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #b9f2c9;
+}
 
-  .rdp-button_next:hover,
-  .rdp-button_previous:hover {
-    background: rgba(255, 255, 255, 0.2);
-    border-color: rgba(255, 255, 255, 0.3);
-    color: #ffffff;
-  }
+html[data-theme="dark"] .rdp-button_next:hover,
+html[data-theme="dark"] .rdp-button_previous:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+}
 
-  .rdp-button_next .rdp-chevron,
-  .rdp-button_previous .rdp-chevron {
-    fill: #e2e8f0;
-  }
+html[data-theme="dark"] .rdp-button_next .rdp-chevron,
+html[data-theme="dark"] .rdp-button_previous .rdp-chevron {
+  fill: #a8e8bd;
+}
 
-  .rdp-dropdowns .rdp-chevron {
-    fill: #e2e8f0;
-  }
+html[data-theme="dark"] .rdp-dropdowns .rdp-chevron {
+  fill: #a8e8bd;
+}
 
-  .rdp-dropdown option {
-    background: #1e293b;
-    color: #e2e8f0;
-  }
+html[data-theme="dark"] .rdp-dropdown option {
+  background: #0d1310;
+  color: #b9f2c9;
+}
 
-  .rdp-caption_label {
-    color: #f1f5f9;
-  }
+html[data-theme="dark"] .rdp-caption_label {
+  color: #b9f2c9;
+}
 
-  .rdp-weekday {
-    color: #94a3b8;
-  }
+html[data-theme="dark"] .rdp-weekday {
+  color: #87c999;
+}
 
-  .rdp-day_button {
-    color: #e2e8f0;
-  }
+html[data-theme="dark"] .rdp-day_button {
+  color: #b9f2c9;
+}
 
-  .rdp-day_button:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.1);
-  }
+html[data-theme="dark"] .rdp-day_button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
 
-  .rdp-today:not(.rdp-outside) .rdp-day_button {
-    color: #60a5fa;
-  }
+html[data-theme="dark"] .rdp-selected .rdp-day_button {
+  background: var(--accent);
+  color: #ffffff;
+}
 
-  .rdp-outside .rdp-day_button {
-    color: #64748b;
+html[data-theme="dark"] .rdp-today:not(.rdp-outside) .rdp-day_button {
+  color: var(--accent-bright);
+}
+
+html[data-theme="dark"] .rdp-outside .rdp-day_button {
+  color: #639b72;
+}
+
+/* ---- Print: the dashboard goes to paper exactly as rendered ----
+   The print button runs window.print(), so the sheet mirrors the
+   current state — selected range/filter, charts, theme colors. Only
+   the animated backdrop layers and the Sync.log diagnostics terminal
+   are dropped: fixed-position elements would stamp every sheet, and the scanline overlay would overprint
+   the report. Everything else prints with print-color-adjust: exact,
+   because browsers omit backgrounds by default — without it the zone
+   charts (pure gradients) and the whole phosphor theme would come out
+   blank. The body background swaps to scroll attachment so the canvas
+   background covers every printed page, not just the first. */
+@media print {
+  .bubble,
+  .matrix-rain,
+  .terminal { display: none !important; }
+  html[data-theme="dark"] body::after { content: none; }
+  .panel,
+  .mdi-window {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body { background-attachment: scroll; }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
+
+/* ============================================================
+   Sync.log terminal — DOS-style diagnostics console at the page
+   foot. Light mode keeps the mock's CGA-blue screen; dark mode
+   goes phosphor to match the app theme.
+   ============================================================ */
+
+.terminal {
+  background: var(--chassis);
+  border: 1px solid var(--outline);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--sh), var(--panel-shadow);
+}
+
+.screen {
+  background: #000038;
+  margin: 10px;
+  border-radius: 4px;
+  padding: 14px 16px;
+  box-shadow: inset 0 0 40px rgba(0, 140, 255, 0.16);
+  position: relative;
+  overflow: hidden;
+  min-height: 260px;
+}
+
+.screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
+}
+
+.screen pre {
+  font-family: var(--font-ubuntu-mono), monospace;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #c9e4ff;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.c-cyan { color: #7fdcff; }
+.c-ok { color: #6ecf7a; }
+.c-dim { color: #4d6f96; }
+.c-yel { color: #f7d774; }
+.c-err { color: #ff8a7a; }
+
+.cursor {
+  display: inline-block;
+  width: 8px;
+  height: 13px;
+  background: #7fdcff;
+  animation: sync-blink 1.1s steps(1) infinite;
+  vertical-align: -2px;
+}
+
+@keyframes sync-blink { 50% { opacity: 0; } }
+
+/* Phosphor night: the screen glows green with the rest of the app. */
+html[data-theme="dark"] .screen {
+  background: #020803;
+  box-shadow: inset 0 0 40px rgba(80, 255, 140, 0.13);
+}
+html[data-theme="dark"] .screen pre { color: #c8ffd4; }
+html[data-theme="dark"] .c-cyan { color: #8fe8a4; }
+html[data-theme="dark"] .c-ok { color: #3fe05f; }
+html[data-theme="dark"] .c-dim { color: #2f6f45; }
+html[data-theme="dark"] .c-yel { color: #d8ffe8; }
+html[data-theme="dark"] .cursor { background: #8fe8a4; }

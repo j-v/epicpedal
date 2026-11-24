@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/intervals';
-import { invalidateCache } from '@/lib/dashboard-cache';
+import { invalidateCache, getCacheBackend } from '@/lib/dashboard-cache';
 import { ensureCurrentMonth, getCurrentWellness } from '@/lib/dashboard-data';
 import { getLatestRideActivity, type RideFilter } from '@/lib/activity-stats';
+import { SyncCollectorImpl } from '@/lib/sync-diagnostics';
 
 /**
  * Always-current athlete data, independent of the selected date range:
@@ -10,6 +11,9 @@ import { getLatestRideActivity, type RideFilter } from '@/lib/activity-stats';
  * the ride filter). Serves the sections above the date range picker.
  */
 export async function GET(request: Request) {
+  // Created before the try block: the 502 path reports whatever the
+  // collector managed to record before the failure.
+  const collector = new SyncCollectorImpl(getCacheBackend());
   try {
     const { searchParams } = new URL(request.url);
     const rideFilter = (searchParams.get('filter') as RideFilter) || 'all';
@@ -17,11 +21,12 @@ export async function GET(request: Request) {
 
     const client = createClient();
     if (forceRefresh) {
+      collector.push({ label: 'cache', source: 'invalidate', note: 'manual refresh' });
       await invalidateCache();
     }
 
-    const currentMonthCache = await ensureCurrentMonth(client);
-    const wellness = await getCurrentWellness(client);
+    const currentMonthCache = await ensureCurrentMonth(client, undefined, collector);
+    const wellness = await getCurrentWellness(client, collector);
     const latestRide = getLatestRideActivity(currentMonthCache.activities, rideFilter);
 
     return NextResponse.json({
@@ -36,6 +41,7 @@ export async function GET(request: Request) {
         load: latestRide.icu_training_load ?? 0,
         type: latestRide.type ?? '',
       } : null,
+      sync: collector.report(),
     }, {
       headers: {
         'Cache-Control': 's-maxage=60, stale-while-revalidate=300',
@@ -44,7 +50,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('Error fetching athlete data:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch athlete data' },
+      { error: 'Failed to fetch athlete data', sync: collector.report() },
       { status: 502 }
     );
   }

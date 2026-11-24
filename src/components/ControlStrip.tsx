@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useLayoutEffect, useCallback } from 'react';
+import { useState, useRef, useLayoutEffect, useCallback, type ReactNode } from 'react';
 import { DayPicker } from 'react-day-picker';
 import { useDateRange, DatePreset, toISODate } from './DateRangeContext';
 import 'react-day-picker/style.css';
@@ -35,7 +35,23 @@ const isChipActive = (chip: ChipAction, preset: DatePreset) =>
   (chip === 'rollingMenu' && isRollingPreset(preset)) ||
   (chip === 'customPicker' && preset === 'custom');
 
-export function DateRangeSelector() {
+// "MAY 1 – MAY 30, 2026" — the selected range as a DOS date chip.
+function formatRangeChip(startDate: string, endDate: string): string {
+  const start = new Date(startDate + 'T00:00:00');
+  const end = new Date(endDate + 'T00:00:00');
+  const sameYear = start.getFullYear() === end.getFullYear();
+  const startLabel = start.toLocaleDateString('en-US', sameYear
+    ? { month: 'short', day: 'numeric' }
+    : { month: 'short', day: 'numeric', year: 'numeric' });
+  const endLabel = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return `${startLabel} – ${endLabel}`.toUpperCase();
+}
+
+// The single control strip under the title banner: page-provided tools
+// (refresh/settings/print buttons, ride filter) arrive via `children`,
+// then the date-range chips, rolling submenu, and custom picker follow
+// in the same chassis.
+export function ControlStrip({ children }: { children?: ReactNode }) {
   const { dateRange, setPreset, setCustomRange } = useDateRange();
   const [showCustomInputs, setShowCustomInputs] = useState(false);
   const [showRollingOptions, setShowRollingOptions] = useState(false);
@@ -117,33 +133,29 @@ export function DateRangeSelector() {
 
   return (
     <div className="space-y-3">
-      <div className="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-x-auto scrollbar-hide">
+      <div className="ctrl bevel-out">
+        {children}
         {presets.map((preset) => (
           <button
             key={preset.id}
             onClick={() => handlePresetClick(preset.id)}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
-              isChipActive(preset.id, dateRange.preset)
-                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
+            className={`chunk whitespace-nowrap ${isChipActive(preset.id, dateRange.preset) ? 'on' : ''}`}
           >
             {preset.label}
           </button>
         ))}
+        <span className="date-chip">
+          {formatRangeChip(dateRange.startDate, dateRange.endDate)}
+        </span>
       </div>
 
       {showRollingOptions && (
-        <div className="flex gap-2 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
+        <div className="ctrl bevel-out">
           {ROLLING_PRESETS.map(preset => (
             <button
               key={preset.id}
               onClick={() => handleRollingSelect(preset.id)}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
-                dateRange.preset === preset.id
-                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
+              className={`chunk whitespace-nowrap ${dateRange.preset === preset.id ? 'on' : ''}`}
             >
               {preset.label}
             </button>
@@ -152,22 +164,22 @@ export function DateRangeSelector() {
       )}
 
       {showCustomInputs && (
-        <div className="flex items-center gap-4 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
+        <div className="ctrl bevel-out">
           <div className="relative">
-            <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">From</label>
+            <label className="m-label mb-1 block">From</label>
             <button
               onClick={() => {
                 setShowStartPicker(!showStartPicker);
                 setShowEndPicker(false);
               }}
-              className="px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
+              className="date-chip"
             >
               {customStart}
             </button>
             {showStartPicker && (
               <div
                 ref={startPickerRef}
-                className="absolute top-full left-0 z-10 mt-1 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700"
+                className="panel absolute top-full left-0 z-10 mt-1"
               >
                 <DayPicker
                   mode="single"
@@ -176,34 +188,26 @@ export function DateRangeSelector() {
                   defaultMonth={new Date(customStart + 'T00:00:00')}
                   captionLayout="dropdown"
                   navLayout="around"
-                  classNames={{
-                    caption: 'text-sm font-medium text-slate-900 dark:text-white',
-                    day: 'text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md',
-                    selected: 'bg-blue-500 text-white rounded-md',
-                    today: 'font-bold',
-                    head_cell: 'text-slate-500 dark:text-slate-400 text-xs',
-                    nav: 'text-slate-600 dark:text-slate-300',
-                  }}
                 />
               </div>
             )}
           </div>
 
           <div className="relative">
-            <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">To</label>
+            <label className="m-label mb-1 block">To</label>
             <button
               onClick={() => {
                 setShowEndPicker(!showEndPicker);
                 setShowStartPicker(false);
               }}
-              className="px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
+              className="date-chip"
             >
               {customEnd}
             </button>
             {showEndPicker && (
               <div
                 ref={endPickerRef}
-                className="absolute top-full left-0 z-10 mt-1 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700"
+                className="panel absolute top-full left-0 z-10 mt-1"
               >
                 <DayPicker
                   mode="single"
@@ -212,14 +216,6 @@ export function DateRangeSelector() {
                   defaultMonth={new Date(customEnd + 'T00:00:00')}
                   captionLayout="dropdown"
                   navLayout="around"
-                  classNames={{
-                    caption: 'text-sm font-medium text-slate-900 dark:text-white',
-                    day: 'text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md',
-                    selected: 'bg-blue-500 text-white rounded-md',
-                    today: 'font-bold',
-                    head_cell: 'text-slate-500 dark:text-slate-400 text-xs',
-                    nav: 'text-slate-600 dark:text-slate-300',
-                  }}
                 />
               </div>
             )}
@@ -228,7 +224,7 @@ export function DateRangeSelector() {
           <button
             onClick={handleCustomRangeApply}
             disabled={!isValidCustomRange}
-            className="px-4 py-2 text-sm font-medium bg-blue-500 text-white rounded-md hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed self-end"
+            className="aqua-btn self-end"
           >
             Apply
           </button>

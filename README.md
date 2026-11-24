@@ -107,6 +107,10 @@ via Node's `process.loadEnvFile` first.
 
 ## Deploying
 
-Push to main; Vercel builds. Create and link a Vercel KV store (its env vars
-are injected automatically — see the Environment table). No cache-migration
-steps are needed: new keys populate lazily on first request after deploy.
+Deploys go through the Vercel CLI — there is no Git integration:
+
+```bash
+npx vercel link         # once per clone; writes .vercel/project.json
+npx vercel deploy --prod
+```
+

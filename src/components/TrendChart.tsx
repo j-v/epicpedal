@@ -1,7 +1,7 @@
 'use client';
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { usePrefersDark } from '@/helpers/usePrefersDark';
+import { Panel } from './Panel';
 
 interface TrendChartProps {
   data: { month: string; [key: string]: string | number }[];
@@ -13,59 +13,51 @@ interface TrendChartProps {
 }
 
 export function TrendChart({ data, dataKey, color, label, unit, subtitle }: TrendChartProps) {
-  const isDark = usePrefersDark();
-
-  const gridColor = isDark ? '#334155' : '#e2e8f0';
-  const textColor = '#94a3b8';
-
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400">
-          {label}
-        </h3>
-        <span className="text-xs text-slate-400 dark:text-slate-500">
+    <Panel title={label}>
+      <div className="card-body">
+        <div className="chart-sub mb-3">
           {subtitle || 'Past 12 months'}
-        </span>
+        </div>
+        <div className="plot p-2">
+          <div className="epic-chart h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={data} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="month"
+                  tickLine={false}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={50}
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: 'var(--panel-bg-top)',
+                    border: '1px solid var(--panel-border)',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    color: 'var(--text-primary)',
+                  }}
+                  labelStyle={{ fontWeight: 600, marginBottom: '4px', color: 'var(--text-primary)' }}
+                  formatter={(value) => [`${Number(value).toLocaleString()} ${unit}`, label]}
+                />
+                <Line
+                  type="monotone"
+                  dataKey={dataKey}
+                  isAnimationActive={false}
+                  stroke={color}
+                  strokeWidth={2}
+                  dot={{ fill: color, strokeWidth: 0, r: 4 }}
+                  activeDot={{ r: 6, fill: color }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
       </div>
-      <div className="h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
-            <XAxis
-              dataKey="month"
-              tick={{ fontSize: 12, fill: textColor }}
-              tickLine={false}
-              axisLine={{ stroke: gridColor }}
-            />
-            <YAxis
-              tick={{ fontSize: 12, fill: textColor }}
-              tickLine={false}
-              axisLine={false}
-              width={50}
-            />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: isDark ? '#1e293b' : '#f8fafc',
-                border: `1px solid ${gridColor}`,
-                borderRadius: '8px',
-                fontSize: '12px',
-                color: isDark ? '#e2e8f0' : '#1e293b',
-              }}
-              labelStyle={{ fontWeight: 600, marginBottom: '4px' }}
-              formatter={(value) => [`${Number(value).toLocaleString()} ${unit}`, label]}
-            />
-            <Line
-              type="monotone"
-              dataKey={dataKey}
-              stroke={color}
-              strokeWidth={2}
-              dot={{ fill: color, strokeWidth: 0, r: 4 }}
-              activeDot={{ r: 6, fill: color }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
+    </Panel>
   );
 }

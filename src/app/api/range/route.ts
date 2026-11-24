@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/intervals';
 import { ensureFreshCache, getActivitiesForPartialMonth } from '@/lib/dashboard-data';
+import { getCacheBackend } from '@/lib/dashboard-cache';
+import { SyncCollectorImpl } from '@/lib/sync-diagnostics';
 import {
   combineMonthlyStats,
   addStats,
@@ -48,6 +50,9 @@ function getPeriodLabel(startDate: string, endDate: string): string {
  * window while stats use the selected range).
  */
 export async function GET(request: Request) {
+  // Created before the try block: the 502 path reports whatever the
+  // collector managed to record before the failure.
+  const collector = new SyncCollectorImpl(getCacheBackend());
   try {
     const { searchParams } = new URL(request.url);
     const startDate = searchParams.get('startDate');
@@ -74,7 +79,8 @@ export async function GET(request: Request) {
       client,
       earliest,
       latest,
-      forceRefresh
+      forceRefresh,
+      collector
     );
 
     // --- Stats for the selected range ---
@@ -95,7 +101,7 @@ export async function GET(request: Request) {
     if (lastPartial && lastPartial !== firstPartial) partialMonths.push(lastPartial);
 
     for (const month of partialMonths) {
-      const activities = await getActivitiesForPartialMonth(client, month, currentMonthCache);
+      const activities = await getActivitiesForPartialMonth(client, month, currentMonthCache, collector, 'range edge');
       stats = addStats(stats, computeStatsForPeriod(activities, startDate, endDate, rideFilter));
     }
 
@@ -103,7 +109,7 @@ export async function GET(request: Request) {
     const monthsData: ReturnType<typeof toMonthEntry>[] = [];
 
     const addPartialMonth = async (month: string) => {
-      const activities = await getActivitiesForPartialMonth(client, month, currentMonthCache);
+      const activities = await getActivitiesForPartialMonth(client, month, currentMonthCache, collector, 'trends edge');
       const partialStats = computeStatsForPeriod(activities, trendsStartDate, trendsEndDate, rideFilter);
       monthsData.push(toMonthEntry(month, partialStats));
     };
@@ -132,6 +138,7 @@ export async function GET(request: Request) {
       stats,
       months: monthsData,
       periodLabel: getPeriodLabel(startDate, endDate),
+      sync: collector.report(),
     }, {
       headers: {
         'Cache-Control': 's-maxage=60, stale-while-revalidate=300',
@@ -140,7 +147,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('Error fetching range data:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch range data' },
+      { error: 'Failed to fetch range data', sync: collector.report() },
       { status: 502 }
     );
   }

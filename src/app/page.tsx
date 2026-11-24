@@ -1,15 +1,19 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { DateRangeSelector } from '@/components/DateRangeSelector';
+import { ControlStrip } from '@/components/ControlStrip';
 import { DashboardCard } from '@/components/DashboardCard';
+import { DocumentGroup } from '@/components/DocumentGroup';
 import { TrainingLoadCard } from '@/components/TrainingLoadCard';
 import { ZoneChart } from '@/components/ZoneChart';
 import { LatestRideCard, type LatestActivity } from '@/components/LatestRideCard';
 import { TrendsSection } from '@/components/TrendsSection';
+import { SyncLog, type SyncSection } from '@/components/SyncLog';
+import type { SyncReport } from '@/lib/sync-types';
 import { useSettings } from '@/components/SettingsContext';
 import { useDateRange, type DateRange } from '@/components/DateRangeContext';
-import { SettingsDialog } from '@/components/SettingsDialog';
+import { SettingsDialogHost } from '@/components/SettingsDialogHost';
+import MatrixRain from '@/components/MatrixRain';
 import { APP_VERSION } from '@/lib/version';
 import {
   convertDistance,
@@ -25,6 +29,7 @@ import type { RideFilter } from '@/lib/activity-stats';
 interface AthleteData {
   wellness: { ctl: number | null; atl: number | null; tsb: number | null } | null;
   latestActivity: LatestActivity | null;
+  sync?: SyncReport;
 }
 
 interface PeriodStats {
@@ -53,6 +58,7 @@ interface RangeData {
   stats: PeriodStats;
   months: MonthEntry[];
   periodLabel: string;
+  sync?: SyncReport;
 }
 
 // The trends window: the selected range for allTime/custom, the trailing
@@ -83,6 +89,38 @@ function rangeUrl(dateRange: DateRange, rideFilter: RideFilter, refresh = false)
   return `/api/range?${params.toString()}`;
 }
 
+// One fetch, two outcomes: the endpoint's payload plus the SyncSection the
+// terminal shows — the server's diagnostics report with client-measured
+// duration and status. Error responses carry a report too.
+async function fetchWithSyncSection<T extends { sync?: SyncReport }>(
+  url: string,
+  init?: RequestInit
+): Promise<{ res: Response; json: T | null; section: SyncSection }> {
+  const startedAt = performance.now();
+  const res = await fetch(url, init);
+  const json = await res.json().catch(() => null) as T | null;
+  const section: SyncSection = {
+    report: json?.sync ?? null,
+    durationMs: Math.round(performance.now() - startedAt),
+    completedAt: Date.now(),
+    ok: res.ok && json != null,
+    note: res.ok ? undefined : `HTTP ${res.status}`,
+  };
+  return { res, json, section };
+}
+
+// Decorative rising bubbles for the light theme (dark mode uses MatrixRain).
+const BUBBLES = [
+  { left: '8%', width: 14, height: 14, duration: '19s', delay: '-4s', opacity: 0.75 },
+  { left: '19%', width: 10, height: 10, duration: '23s', delay: '-15s', opacity: 0.65 },
+  { left: '33%', width: 18, height: 18, duration: '27s', delay: '-9s', opacity: 0.7 },
+  { left: '44%', width: 22, height: 22, duration: '31s', delay: '-7s', opacity: 0.8 },
+  { left: '58%', width: 9, height: 9, duration: '21s', delay: '-13s', opacity: 0.7 },
+  { left: '70%', width: 15, height: 15, duration: '25s', delay: '-3s', opacity: 0.75 },
+  { left: '81%', width: 17, height: 17, duration: '28s', delay: '-2s', opacity: 0.7 },
+  { left: '92%', width: 8, height: 8, duration: '24s', delay: '-9s', opacity: 0.85 },
+];
+
 export default function Dashboard() {
   const { dateRange } = useDateRange();
   const { unitSystem, rideFilter, setRideFilter } = useSettings();
@@ -91,8 +129,9 @@ export default function Dashboard() {
   const [data, setData] = useState<RangeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [athleteSync, setAthleteSync] = useState<SyncSection | null>(null);
+  const [rangeSync, setRangeSync] = useState<SyncSection | null>(null);
 
   // Athlete data: fetched on mount and when the ride filter changes; never
   // on date range changes (range-independent by design).
@@ -100,12 +139,26 @@ export default function Dashboard() {
     let mounted = true;
     async function fetchAthlete() {
       try {
-        const res = await fetch(`/api/athlete?filter=${rideFilter}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (mounted) setAthlete(json);
+        const { res, json, section } = await fetchWithSyncSection<AthleteData>(
+          `/api/athlete?filter=${rideFilter}`
+        );
+        if (!mounted) return;
+        setAthleteSync(section);
+        if (!res.ok || !json) throw new Error(`HTTP ${res.status}`);
+        setAthlete(json);
       } catch {
-        // Keep whatever athlete data we already have.
+        // Keep whatever athlete data we already have; the sync section
+        // (already recorded above when the response arrived) covers the
+        // failure for the terminal — this is the network-error fallback.
+        if (mounted) {
+          setAthleteSync((prev) => prev ?? {
+            report: null,
+            durationMs: null,
+            completedAt: Date.now(),
+            ok: false,
+            note: 'network error',
+          });
+        }
       }
     }
     fetchAthlete();
@@ -122,18 +175,40 @@ export default function Dashboard() {
 
     async function fetchData() {
       try {
-        const res = await fetch(rangeUrl(dateRange, rideFilter), { signal: controller.signal });
+        const { res, json, section } = await fetchWithSyncSection<RangeData>(
+          rangeUrl(dateRange, rideFilter),
+          { signal: controller.signal }
+        );
         clearTimeout(timeoutId);
-        if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to fetch data`);
-        const json = await res.json();
-        if (mounted) {
-          setData(json);
-          setError(null);
-        }
+        if (!mounted) return;
+        setRangeSync(section);
+        if (!res.ok || !json) throw new Error(`HTTP ${res.status}: Failed to fetch data`);
+        setData(json);
+        setError(null);
       } catch (err) {
         clearTimeout(timeoutId);
-        if (!mounted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (err instanceof Error && err.name === 'AbortError') {
+          // The 30s timeout aborted a still-mounted request: record it.
+          if (mounted && controller.signal.aborted) {
+            setRangeSync({
+              report: null,
+              durationMs: null,
+              completedAt: Date.now(),
+              ok: false,
+              note: 'timeout (30s)',
+            });
+          }
+          return;
+        }
+        if (!mounted) return;
         setError(err instanceof Error ? err.message : 'Unknown error');
+        setRangeSync((prev) => prev ?? {
+          report: null,
+          durationMs: null,
+          completedAt: Date.now(),
+          ok: false,
+          note: 'network error',
+        });
       } finally {
         if (mounted) setLoading(false);
       }
@@ -151,33 +226,49 @@ export default function Dashboard() {
   async function handleRefresh() {
     setRefreshing(true);
     try {
-      const [athleteRes, rangeRes] = await Promise.all([
-        fetch(`/api/athlete?filter=${rideFilter}&refresh=true`),
-        fetch(rangeUrl(dateRange, rideFilter, true)),
+      const [athleteResult, rangeResult] = await Promise.all([
+        fetchWithSyncSection<AthleteData>(`/api/athlete?filter=${rideFilter}&refresh=true`),
+        fetchWithSyncSection<RangeData>(rangeUrl(dateRange, rideFilter, true)),
       ]);
-      if (athleteRes.ok) setAthlete(await athleteRes.json());
-      if (rangeRes.ok) {
-        setData(await rangeRes.json());
+      setAthleteSync(athleteResult.section);
+      setRangeSync(rangeResult.section);
+      if (athleteResult.res.ok && athleteResult.json) setAthlete(athleteResult.json);
+      if (rangeResult.res.ok && rangeResult.json) {
+        setData(rangeResult.json);
         setError(null);
       }
     } catch {
+      const failed: SyncSection = {
+        report: null,
+        durationMs: null,
+        completedAt: Date.now(),
+        ok: false,
+        note: 'network error',
+      };
+      setAthleteSync(failed);
+      setRangeSync({ ...failed });
     } finally {
       setRefreshing(false);
     }
   }
 
-  if (loading) {
+  // First load only: once data exists, later syncs keep the dashboard
+  // mounted (stats stay briefly stale) so the Sync.log terminal can show
+  // each sync as it happens.
+  if (loading && !data) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900">
-        <div className="text-slate-500 dark:text-slate-400">Loading...</div>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-ink-2">Loading...</div>
       </div>
     );
   }
 
-  if (error) {
+  // With data on screen, a failed resync keeps the dashboard mounted and
+  // reports through the terminal instead of replacing the page.
+  if (error && !data) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900">
-        <div className="text-red-500">Error: {error}</div>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="ink-danger">Error: {error}</div>
       </div>
     );
   }
@@ -187,95 +278,120 @@ export default function Dashboard() {
   const stats = data.stats;
   const latest = athlete?.latestActivity;
 
+  // Terminal content: the range punchline and the fitness readout.
+  const punchline = `${stats.activityCount} rides · ${convertDistance(stats.distance, unitSystem).toFixed(1)} ${distanceUnit(unitSystem)} · ${Math.round(stats.load).toLocaleString()} tss`;
+  const wellness = athlete?.wellness;
+  const fmtWellness = (v: number | null) => (v == null ? '—' : String(v));
+  const fitnessLine = wellness
+    ? `fitness ctl ${fmtWellness(wellness.ctl)} · atl ${fmtWellness(wellness.atl)} · tsb ${wellness.tsb != null && wellness.tsb > 0 ? '+' : ''}${fmtWellness(wellness.tsb)}`
+    : null;
+  const rangeArg = dateRange.preset === 'custom'
+    ? `${dateRange.startDate}..${dateRange.endDate}`
+    : dateRange.preset;
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 overflow-x-hidden">
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        <header className="mb-8 pb-6 border-b border-slate-200 dark:border-slate-700">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="font-mono text-4xl font-bold tracking-[0.2em] text-slate-900 dark:text-white">
-                E.P.I.C.
-              </h1>
-              <p className="mt-1 text-lg font-medium text-slate-700 dark:text-slate-300">
-                Enterprise Pedaling Intelligence Center
-              </p>
-              <p className="mt-2 font-mono text-xs font-semibold tracking-[0.3em] text-emerald-600 dark:text-emerald-400">
-                MILLENNIAL EDITION
-              </p>
+    <div className="min-h-screen overflow-x-hidden">
+      <MatrixRain />
+      {BUBBLES.map((b, i) => (
+        <div
+          key={i}
+          className="bubble"
+          style={{
+            left: b.left,
+            width: b.width,
+            height: b.height,
+            animationDuration: b.duration,
+            animationDelay: b.delay,
+            opacity: b.opacity,
+          }}
+        />
+      ))}
+      <div className="relative z-[1] max-w-6xl mx-auto px-4 py-8">
+        <header className="mb-8">
+          <div className="panel topbar">
+            {/* Local decorative SVG: a plain <img> is the right tool here
+                (no raster optimization applies to vector logos). */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/epic-logo.svg" alt="EPIC logo" width={64} height={64} className="logo" />
+            <h1>
+              <span>Enterprise</span>
+              <span>Pedaling</span>
+              <span>Intelligence</span>
+              <span>Console</span>
+            </h1>
+            <div className="title-side">
+              <span className="font-mono text-[11px] font-bold tracking-[0.2em] uppercase text-ink-muted whitespace-nowrap">
+                epicpedal
+              </span>
+              <p className="edition-script">Millennial Edition</p>
+              <span className="font-mono text-[11px] font-bold tracking-[0.2em] uppercase text-ink-muted whitespace-nowrap">
+                SERVICE PACK {APP_VERSION}
+              </span>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="flex gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg mr-2">
-                {(['all', 'indoor', 'outdoor'] as RideFilter[]).map((filter) => (
-                  <button
-                    key={filter}
-                    onClick={() => setRideFilter(filter)}
-                    className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                      rideFilter === filter
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {filter.charAt(0).toUpperCase() + filter.slice(1)}
-                  </button>
-                ))}
-              </div>
-              <button
-                onClick={() => setSettingsOpen(true)}
-                className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-                aria-label="Settings"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-              </button>
-              <button
-                onClick={handleRefresh}
-                disabled={loading || refreshing}
-                className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors disabled:opacity-50"
-                aria-label="Refresh"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className={`h-6 w-6 ${refreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-              </button>
-              </div>
-            </div>
-          <div className="mt-6 pt-4 border-t border-dashed border-slate-200 dark:border-slate-700 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <span className="font-mono text-xs font-semibold tracking-[0.2em] text-slate-500 dark:text-slate-400">
-              SERVICE PACK {APP_VERSION}
-            </span>
-            <span className="text-sm italic text-slate-400 dark:text-slate-500">
-              Empowering enterprise-grade athletic performance, brought to you by a recovering corporate millennial
-            </span>
           </div>
+          <div className="dither" />
+
+          {/* Control strip: everything the mockup keeps under the title
+              banner — refresh/settings/print tools, the ride filter,
+              then the date-range chips and range indicator in the same
+              chassis. Print outputs the page in its current state. */}
+          <ControlStrip>
+            <button
+              onClick={handleRefresh}
+              disabled={loading || refreshing}
+              className="tool-btn"
+              aria-label="Refresh"
+              data-tip="Refresh"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            </button>
+            <SettingsDialogHost />
+            <button
+              onClick={() => window.print()}
+              className="tool-btn"
+              aria-label="Print report"
+              data-tip="Print report"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+            </button>
+            <span className="tb-sep" />
+            <div className="seg" role="group" aria-label="Ride filter">
+              {(['all', 'indoor', 'outdoor'] as RideFilter[]).map((filter) => (
+                <button
+                  key={filter}
+                  onClick={() => setRideFilter(filter)}
+                  className={`seg-btn whitespace-nowrap ${rideFilter === filter ? 'active' : ''}`}
+                >
+                  {filter.charAt(0).toUpperCase() + filter.slice(1)}
+                </button>
+              ))}
+            </div>
+            <span className="tb-sep" />
+          </ControlStrip>
         </header>
 
-        {latest && <LatestRideCard latest={latest} />}
+        <DocumentGroup title="Athlete" className="mb-8">
+          {latest && <LatestRideCard latest={latest} />}
 
-        <section className="mb-8">
           <TrainingLoadCard
             ctl={athlete?.wellness?.ctl ?? null}
             atl={athlete?.wellness?.atl ?? null}
             tsb={athlete?.wellness?.tsb ?? null}
           />
-        </section>
+        </DocumentGroup>
 
-        <section className="mb-8">
-          <DateRangeSelector />
-        </section>
-
-        <section className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wide">
-                  Training Stats
-                </h2>
-                <p className="text-sm text-slate-400 dark:text-slate-500">
-                  {data.periodLabel}
-                </p>
-              </div>
-            </div>
+        <DocumentGroup title="Trends">
+          <section className="mb-8">
+          <div className="section-head">
+            <h2>Training Stats</h2>
+            <span className="section-sub">
+              {data.periodLabel}
+            </span>
+          </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
               {(() => {
@@ -299,12 +415,12 @@ export default function Dashboard() {
                     />
                     <DashboardCard
                       title="Elevation"
-                      value={displayElevation.toFixed(0)}
+                      value={Math.round(displayElevation).toLocaleString()}
                       unit={elevationUnit(unitSystem)}
                     />
                     <DashboardCard
                       title="Training Load"
-                      value={stats.load}
+                      value={stats.load.toLocaleString()}
                       unit="tss"
                     />
                     <DashboardCard
@@ -343,9 +459,19 @@ export default function Dashboard() {
             startDate={dateRange.startDate}
             endDate={dateRange.endDate}
           />
-        </div>
+        </DocumentGroup>
 
-      <SettingsDialog isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <SyncLog
+          rangeSync={rangeSync}
+          athleteSync={athleteSync}
+          rangeArg={rangeArg}
+          rideFilter={rideFilter}
+          busy={loading || refreshing}
+          punchline={punchline}
+          fitnessLine={fitnessLine}
+          className="mt-8"
+        />
+        </div>
     </div>
   );
 }
