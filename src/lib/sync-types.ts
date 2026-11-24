@@ -25,7 +25,7 @@ export interface SyncEvent {
 }
 
 export interface SyncReport {
-  backend: 'vercel-kv' | 'memory';
+  backend: 'redis' | 'memory';
   generatedAt: number;
   /** intervals.icu calls made while serving this request. */
   upstreamCalls: number;

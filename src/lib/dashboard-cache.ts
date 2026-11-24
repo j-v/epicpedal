@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { kv } from '@vercel/kv';
+import { Redis } from '@upstash/redis';
 import type { Activity } from 'intervals-icu';
 import type { MonthlySummary } from './activity-stats';
 
@@ -11,28 +11,38 @@ export interface WellnessCache {
   fetchedAt: number;
 }
 
-const useKV = !!process.env.KV_REST_API_URL;
+// Upstash Redis via the Vercel Marketplace integration injects either the
+// legacy KV_REST_API_* names or UPSTASH_REDIS_REST_* — accept both.
+const redisUrl = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
+const useKV = !!redisUrl;
 if (!useKV) {
-  console.warn('KV not configured; using in-memory cache');
+  console.warn('Redis not configured; using in-memory cache');
 }
 
+const redis = useKV
+  ? new Redis({
+      url: redisUrl!,
+      token: process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN!,
+    })
+  : null;
+
 /** Which store is backing the cache — surfaced in sync diagnostics. */
-export function getCacheBackend(): 'vercel-kv' | 'memory' {
-  return useKV ? 'vercel-kv' : 'memory';
+export function getCacheBackend(): 'redis' | 'memory' {
+  return useKV ? 'redis' : 'memory';
 }
 
 const memoryCache = new Map<string, unknown>();
 
 async function get<T>(key: string): Promise<T | null> {
-  if (useKV) {
-    return await kv.get(key) as T | null;
+  if (redis) {
+    return (await redis.get(key)) as T | null;
   }
   return (memoryCache.get(key) as T) ?? null;
 }
 
 async function set<T>(key: string, value: T, opts?: { ex: number }): Promise<void> {
-  if (useKV) {
-    await kv.set(key, value, opts?.ex ? { ex: opts.ex } : undefined);
+  if (redis) {
+    await redis.set(key, value, opts?.ex ? { ex: opts.ex } : undefined);
   } else {
     // In-memory fallback ignores TTLs; dev staleness resets on restart or
     // the manual refresh button.
@@ -41,8 +51,8 @@ async function set<T>(key: string, value: T, opts?: { ex: number }): Promise<voi
 }
 
 async function del(key: string): Promise<void> {
-  if (useKV) {
-    await kv.del(key);
+  if (redis) {
+    await redis.del(key);
   } else {
     memoryCache.delete(key);
   }
@@ -50,10 +60,18 @@ async function del(key: string): Promise<void> {
 
 // SCAN-based iteration (mitigate O(N) keys() operation by iterating in bounded chunks)
 async function delByPrefix(prefix: string): Promise<void> {
-  if (useKV) {
-    for await (const key of kv.scanIterator({ match: `${prefix}*`, count: 100 })) {
-      await del(key);
-    }
+  if (redis) {
+    let cursor: string | number = 0;
+    do {
+      // Cast needed: scan()'s declared return is a deferred conditional type
+      // that TS can't narrow when destructured; the concrete shape is [nextCursor, keys].
+      const [next, keys] = (await redis.scan(cursor, {
+        match: `${prefix}*`,
+        count: 100,
+      })) as [string, string[]];
+      await Promise.all(keys.map((key) => del(key)));
+      cursor = next;
+    } while (cursor !== '0');
   } else {
     for (const key of memoryCache.keys()) {
       if (key.startsWith(prefix)) {

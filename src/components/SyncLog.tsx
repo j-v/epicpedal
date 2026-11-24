@@ -175,7 +175,7 @@ export function SyncLog({
 
   const backend = rangeSync?.report?.backend ?? athleteSync?.report?.backend;
   const subtitle = backend
-    ? `intervals.icu pipeline · store ${backend === 'vercel-kv' ? 'vercel-kv' : 'memory (dev)'}`
+    ? `intervals.icu pipeline · store ${backend === 'redis' ? 'redis' : 'memory (dev)'}`
     : 'intervals.icu pipeline';
 
   return (

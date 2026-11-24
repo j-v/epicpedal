@@ -21,7 +21,7 @@ export class SyncCollectorImpl implements SyncCollector {
   private upstreamCalls = 0;
   private upstreamMs = 0;
 
-  constructor(private readonly backend: 'vercel-kv' | 'memory') {}
+  constructor(private readonly backend: 'redis' | 'memory') {}
 
   push(event: SyncEvent) {
     this.events.push(event);

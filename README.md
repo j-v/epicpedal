@@ -9,7 +9,7 @@ distributions, and daily training status (CTL/ATL/TSB) from
 caches aggressively so page loads stay fast and the upstream API stays quiet.
 
 Stack: Next.js 16 (App Router, Turbopack) · React 19 · Tailwind CSS v4 ·
-recharts · react-day-picker · intervals-icu SDK · Vercel KV.
+recharts · react-day-picker · intervals-icu SDK · Upstash Redis.
 
 ## Quick start
 
@@ -27,7 +27,7 @@ API credentials: intervals.icu → Settings → Developer settings.
 |---|---|---|
 | `INTERVALS_API_KEY` | yes | intervals.icu API key |
 | `INTERVALS_ATHLETE_ID` | no | Athlete id; `0` means the athlete who owns the API key |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | prod | Vercel KV. Without them the app falls back to a per-process in-memory cache (fine for dev) |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | prod | Upstash Redis. Without them the app falls back to a per-process in-memory cache (fine for dev) |
 
 ## Architecture
 
@@ -38,7 +38,7 @@ layout.tsx (fonts, shell)                                      src/lib/ (server-
   └─ providers.tsx                                                with `import 'server-only'`)
       └─ DateRangeProvider  selected range → localStorage       intervals.ts        SDK client factory
       └─ SettingsProvider   units + ride filter → localStorage  activity-stats.ts   pure aggregation math
-            └─ page.tsx                                        dashboard-cache.ts  Vercel KV storage layer
+            └─ page.tsx                                        dashboard-cache.ts  Upstash Redis storage layer
                  │  GET /api/athlete?filter                    dashboard-data.ts   fetching + freshness
                  │  GET /api/range?start&end&trends&filter
                  ▼
@@ -95,7 +95,7 @@ npx tsc --noEmit    # typecheck
 npm run build       # production build
 ```
 
-The dev cache is in-process (no KV): restart the dev server or click the
+The dev cache is in-process (no Redis): restart the dev server or click the
 refresh button to reset it. If styles ever look stale in the browser,
 DevTools → Network → "Disable cache" is the standard dev setup.
 
