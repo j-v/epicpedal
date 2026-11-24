@@ -1,36 +1,112 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# E.P.I.C.
+## Enterprise Pedaling Intelligence Center
 
-## Getting Started
+**MILLENNIAL EDITION**
 
-First, run the development server:
+A personal cycling training dashboard that reads ride history, power/HR zone
+distributions, and daily training status (CTL/ATL/TSB) from
+[intervals.icu](https://intervals.icu), aggregates them server-side, and
+caches aggressively so page loads stay fast and the upstream API stays quiet.
+
+Stack: Next.js 16 (App Router, Turbopack) · React 19 · Tailwind CSS v4 ·
+recharts · react-day-picker · intervals-icu SDK · Vercel KV.
+
+## Quick start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local    # fill in your intervals.icu API key
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+API credentials: intervals.icu → Settings → Developer settings.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Required | Purpose |
+|---|---|---|
+| `INTERVALS_API_KEY` | yes | intervals.icu API key |
+| `INTERVALS_ATHLETE_ID` | no | Athlete id; `0` means the athlete who owns the API key |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | prod | Vercel KV. Without them the app falls back to a per-process in-memory cache (fine for dev) |
 
-## Learn More
+## Architecture
 
-To learn more about Next.js, take a look at the following resources:
+```
+Browser                                                        Server
+───────                                                        ──────
+layout.tsx (fonts, shell)                                      src/lib/ (server-only — guarded
+  └─ providers.tsx                                                with `import 'server-only'`)
+      └─ DateRangeProvider  selected range → localStorage       intervals.ts        SDK client factory
+      └─ SettingsProvider   units + ride filter → localStorage  activity-stats.ts   pure aggregation math
+            └─ page.tsx                                        dashboard-cache.ts  Vercel KV storage layer
+                 │  GET /api/athlete?filter                    dashboard-data.ts   fetching + freshness
+                 │  GET /api/range?start&end&trends&filter
+                 ▼
+   hero card + TrainingLoad  (always current; above the picker)
+   stat cards + zone charts + trends  (bound to the selected range)
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Two endpoints, split by data lifetime:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **`/api/athlete`** — always-current wellness + latest ride. Fetched on
+  mount, on ride-filter changes, and by the refresh button — never on date
+  range changes.
+- **`/api/range`** — everything bound to the selected range in one request:
+  aggregate stats plus the monthly series for the trends window. The client
+  decides that window (trailing 12 months for calendar presets, the selected
+  range for all-time/custom).
 
-## Deploy on Vercel
+### Caching model (`src/lib/dashboard-cache.ts`, `dashboard-data.ts`)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **Per-year summaries** (`dashboard:yearly:YYYY`, 24h TTL): pre-aggregated
+  per month with indoor/outdoor breakdowns, loaded lazily and in parallel for
+  the years a request touches.
+- **Current month, stored twice by design**: raw activities (for partial
+  ranges and the latest-ride card) and its summarized form (for whole-month
+  queries).
+- **Partial historical months** (`dashboard:partial_month:YYYY-MM`, 24h TTL):
+  raw activities fetched on demand so mid-month range edges compute exactly.
+- **New-activity probe**: when the current-month cache is >5 min old, one
+  lightweight call checks for a newer ride; the month refetches only when one
+  appears.
+- **No time-based full refresh**: edits or backfills of old activities
+  surface via the 24h TTLs, or the refresh button (`?refresh=true`), which
+  wipes all keys.
+- Complete-month summaries and exact partial months combine through
+  `addStats`, so averages (notably time-weighted power) stay exact regardless
+  of which path served the request.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Domain notes worth knowing
+
+- Power zones are Z1–Z7. intervals.icu's raw `icu_zone_times` also carries an
+  `"SS"` (sweet spot) bucket that double-counts time already in Z2/Z3 — it is
+  deliberately excluded.
+- The "Time in Zones" trend chart is a hybrid: power zones when a ride has
+  power data, HR zones (padded to 7) otherwise.
+- Zone data is only as good as the sensors on the day: trainer rides may have
+  sparse power-zone seconds, outdoor rides may have neither power nor HR.
+  The UI shows zeros rather than inventing numbers.
+
+## Development
+
+```bash
+npm run lint        # eslint (flat config, next presets)
+npx tsc --noEmit    # typecheck
+npm run build       # production build
+```
+
+The dev cache is in-process (no KV): restart the dev server or click the
+refresh button to reset it. If styles ever look stale in the browser,
+DevTools → Network → "Disable cache" is the standard dev setup.
+
+To access the dev server from another machine (e.g. over Tailscale), set
+`DEV_ALLOWED_ORIGINS` (comma-separated hostnames) in `.env.local`. This is
+the one env value `next.config.ts` reads directly: Next evaluates the
+config before loading env files, so the config loads `.env.local` itself
+via Node's `process.loadEnvFile` first.
+
+## Deploying
+
+Push to main; Vercel builds. Create and link a Vercel KV store (its env vars
+are injected automatically — see the Environment table). No cache-migration
+steps are needed: new keys populate lazily on first request after deploy.

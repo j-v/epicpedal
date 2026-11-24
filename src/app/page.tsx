@@ -10,6 +10,7 @@ import { TrendsSection } from '@/components/TrendsSection';
 import { useSettings } from '@/components/SettingsContext';
 import { useDateRange, type DateRange } from '@/components/DateRangeContext';
 import { SettingsDialog } from '@/components/SettingsDialog';
+import { APP_VERSION } from '@/lib/version';
 import {
   convertDistance,
   convertElevation,
@@ -189,51 +190,64 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 overflow-x-hidden">
       <div className="max-w-6xl mx-auto px-4 py-8">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">
-              Cyclepoop
-            </h1>
-            <p className="text-slate-500 dark:text-slate-400">
-              Your training stats from intervals.icu
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg mr-2">
-              {(['all', 'indoor', 'outdoor'] as RideFilter[]).map((filter) => (
-                <button
-                  key={filter}
-                  onClick={() => setRideFilter(filter)}
-                  className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                    rideFilter === filter
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {filter.charAt(0).toUpperCase() + filter.slice(1)}
-                </button>
-              ))}
+        <header className="mb-8 pb-6 border-b border-slate-200 dark:border-slate-700">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 className="font-mono text-4xl font-bold tracking-[0.2em] text-slate-900 dark:text-white">
+                E.P.I.C.
+              </h1>
+              <p className="mt-1 text-lg font-medium text-slate-700 dark:text-slate-300">
+                Enterprise Pedaling Intelligence Center
+              </p>
+              <p className="mt-2 font-mono text-xs font-semibold tracking-[0.3em] text-emerald-600 dark:text-emerald-400">
+                MILLENNIAL EDITION
+              </p>
             </div>
-            <button
-              onClick={() => setSettingsOpen(true)}
-              className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-              aria-label="Settings"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </button>
-            <button
-              onClick={handleRefresh}
-              disabled={loading || refreshing}
-              className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors disabled:opacity-50"
-              aria-label="Refresh"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className={`h-6 w-6 ${refreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            </button>
+            <div className="flex items-center gap-2">
+              <div className="flex gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg mr-2">
+                {(['all', 'indoor', 'outdoor'] as RideFilter[]).map((filter) => (
+                  <button
+                    key={filter}
+                    onClick={() => setRideFilter(filter)}
+                    className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                      rideFilter === filter
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {filter.charAt(0).toUpperCase() + filter.slice(1)}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={() => setSettingsOpen(true)}
+                className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
+                aria-label="Settings"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+              <button
+                onClick={handleRefresh}
+                disabled={loading || refreshing}
+                className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors disabled:opacity-50"
+                aria-label="Refresh"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className={`h-6 w-6 ${refreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+              </div>
+            </div>
+          <div className="mt-6 pt-4 border-t border-dashed border-slate-200 dark:border-slate-700 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="font-mono text-xs font-semibold tracking-[0.2em] text-slate-500 dark:text-slate-400">
+              SERVICE PACK {APP_VERSION}
+            </span>
+            <span className="text-sm italic text-slate-400 dark:text-slate-500">
+              Empowering enterprise-grade athletic performance, brought to you by a recovering corporate millennial
+            </span>
           </div>
         </header>
 
