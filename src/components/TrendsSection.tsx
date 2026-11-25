@@ -6,7 +6,7 @@ import { CombinedZoneTrendChart } from '@/components/CombinedZoneTrendChart';
 import { useSettings } from '@/components/SettingsContext';
 import { usePrefersDark } from '@/helpers/usePrefersDark';
 import { convertDistance, convertElevation, distanceUnit, elevationUnit } from '@/helpers/units';
-import type { DatePreset } from '@/components/DateRangeContext';
+import { getTrendsRange, type DatePreset } from '@/components/DateRangeContext';
 
 interface MonthlyStats {
   month: string;
@@ -49,13 +49,20 @@ function formatHours(seconds: number): number {
   return Math.round(seconds / 3600 * 10) / 10;
 }
 
+// "Nov 2025 – Nov 2026" — month-level label for a trends window. The
+// charts bucket by month, so day precision would overstate it. A window
+// inside one month collapses to its single label.
+function formatMonthRange(startDate: string, endDate: string): string {
+  const start = new Date(startDate + 'T00:00:00');
+  const end = new Date(endDate + 'T00:00:00');
+  const startLabel = start.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const endLabel = end.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
+}
+
 function getTrendsSubtitle(preset: DatePreset, startDate: string, endDate: string): string {
   if (preset === 'allTime' || preset === 'custom') {
-    const start = new Date(startDate + 'T00:00:00');
-    const end = new Date(endDate + 'T00:00:00');
-    const startLabel = start.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-    const endLabel = end.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-    return `${startLabel} – ${endLabel}`;
+    return formatMonthRange(startDate, endDate);
   }
 
   return 'Past 12 months';
@@ -93,10 +100,16 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
 
   const subtitle = getTrendsSubtitle(preset, startDate, endDate);
 
+  // The section title carries the actual trends window (trailing 12
+  // months for calendar presets, the selected range otherwise) — not the
+  // selected stats range, which may be much narrower.
+  const trendsWindow = getTrendsRange({ startDate, endDate, preset });
+  const titleRange = formatMonthRange(trendsWindow.startDate, trendsWindow.endDate);
+
   return (
     <section className="mb-8">
       <div className="section-head">
-        <h2>Trends</h2>
+        <h2>Monthly Trends — {titleRange}</h2>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <TrendChart

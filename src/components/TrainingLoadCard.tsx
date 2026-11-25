@@ -44,8 +44,16 @@ export function TrainingLoadCard({ ctl, atl, tsb }: TrainingLoadCardProps) {
     return TSB_CLASS_DEFAULT;
   };
 
+  // These wellness values are current-day; the title carries today's date
+  // so "current" is stated, not implied.
+  const today = new Date().toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
   return (
-    <Panel title="Training Load">
+    <Panel title={`Training Load — ${today}`}>
       <div className="card-body grid grid-cols-3 gap-3">
         <div className="min-w-0">
           <div className="m-label">CTL (Fitness)</div>

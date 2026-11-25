@@ -74,6 +74,8 @@ function eventValue(event: SyncEvent): string {
       return event.note ?? '';
     case 'invalidate':
       return ['INVALIDATED', event.note].filter(Boolean).join(' · ');
+    case 'mock':
+      return ['MOCK', event.note].filter(Boolean).join(' · ');
     default:
       return '';
   }

@@ -39,7 +39,7 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 function getStoredSettings() {
   const defaults = {
-    unitSystem: 'metric' as UnitSystem,
+    unitSystem: 'imperial' as UnitSystem,
     rideFilter: 'all' as RideFilter,
     themeMode: 'auto' as ThemeMode,
   };
@@ -51,7 +51,7 @@ function getStoredSettings() {
     try {
       const parsed = JSON.parse(stored);
       return {
-        unitSystem: (parsed.unitSystem as UnitSystem) || 'metric',
+        unitSystem: (parsed.unitSystem as UnitSystem) || 'imperial',
         rideFilter: (parsed.rideFilter as RideFilter) || 'all',
         themeMode: THEME_MODES.includes(parsed.themeMode) ? parsed.themeMode : 'auto',
       };

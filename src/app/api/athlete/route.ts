@@ -4,6 +4,7 @@ import { invalidateCache, getCacheBackend } from '@/lib/dashboard-cache';
 import { ensureCurrentMonth, getCurrentWellness } from '@/lib/dashboard-data';
 import { getLatestRideActivity, type RideFilter } from '@/lib/activity-stats';
 import { SyncCollectorImpl } from '@/lib/sync-diagnostics';
+import { getMockAthleteResponse, isMockPreset, mockPresetNames } from '@/lib/mock-athlete';
 
 /**
  * Always-current athlete data, independent of the selected date range:
@@ -18,6 +19,24 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const rideFilter = (searchParams.get('filter') as RideFilter) || 'all';
     const forceRefresh = searchParams.get('refresh') === 'true';
+
+    // Mock mode: serve a canned latest-ride payload without touching
+    // upstream or cache.
+    // Dev-only (NODE_ENV is 'development' under `next dev`, 'production'
+    // in every built deployment). In production the param falls through
+    // to real data — no 404, no error body
+    const mockName = searchParams.get('mock');
+    if (mockName && process.env.NODE_ENV !== 'production') {
+      if (!isMockPreset(mockName)) {
+        return NextResponse.json(
+          { error: `Unknown mock preset "${mockName}". Valid: ${mockPresetNames().join(', ')}` },
+          { status: 400 }
+        );
+      }
+      return NextResponse.json(getMockAthleteResponse(mockName), {
+        headers: { 'Cache-Control': 'no-store' },
+      });
+    }
 
     const client = createClient();
     if (forceRefresh) {
@@ -40,6 +59,8 @@ export async function GET(request: Request) {
         elevation: latestRide.total_elevation_gain ?? 0,
         load: latestRide.icu_training_load ?? 0,
         type: latestRide.type ?? '',
+        avgPower: latestRide.icu_average_watts ?? null,
+        calories: latestRide.calories ?? null,
       } : null,
       sync: collector.report(),
     }, {

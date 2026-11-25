@@ -11,9 +11,10 @@ interface DocumentGroupProps {
 
 /**
  * A subtle MDI parent window — thin outline border, faint aero glass, and
- * a chassis-gray title bar. Groups related panels ("Athlete", "Trends")
- * the way a Windows 3.1 multiple-document interface frames its children.
- * Collapsible to its title bar like any panel window.
+ * a chassis-gray title bar. Groups related panels the way a Windows 3.1 
+ * multiple-document interface frames its children. Collapsible to its title bar 
+ * like any panel
+ * window.
  */
 export function DocumentGroup({ title, children, className }: DocumentGroupProps) {
   const [collapsed, setCollapsed] = useState(false);

@@ -123,6 +123,21 @@ function getInitialDateRange(): DateRange {
   return getDateRangeForPreset('week');
 }
 
+// The trends window: the selected range for allTime/custom, the trailing
+// 12 months for every other preset (deliberate — the charts keep their
+// context even when the stats range is narrow).
+export function getTrendsRange(dateRange: DateRange) {
+  if (dateRange.preset === 'allTime' || dateRange.preset === 'custom') {
+    return { startDate: dateRange.startDate, endDate: dateRange.endDate };
+  }
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(now.getFullYear(), now.getMonth() - 12, now.getDate());
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return { startDate: iso(start), endDate: iso(end) };
+}
+
 const DateRangeContext = createContext<DateRangeContextType | null>(null);
 
 export function DateRangeProvider({ children }: { children: ReactNode }) {

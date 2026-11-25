@@ -11,7 +11,7 @@ import { TrendsSection } from '@/components/TrendsSection';
 import { SyncLog, type SyncSection } from '@/components/SyncLog';
 import type { SyncReport } from '@/lib/sync-types';
 import { useSettings } from '@/components/SettingsContext';
-import { useDateRange, type DateRange } from '@/components/DateRangeContext';
+import { useDateRange, getTrendsRange, type DateRange } from '@/components/DateRangeContext';
 import { SettingsDialogHost } from '@/components/SettingsDialogHost';
 import { TopbarActions } from '@/components/TopbarActions';
 import MatrixRain from '@/components/MatrixRain';
@@ -62,21 +62,6 @@ interface RangeData {
   sync?: SyncReport;
 }
 
-// The trends window: the selected range for allTime/custom, the trailing
-// 12 months for every other preset (deliberate — the charts keep their
-// context even when the stats range is narrow).
-function getTrendsRange(dateRange: DateRange) {
-  if (dateRange.preset === 'allTime' || dateRange.preset === 'custom') {
-    return { startDate: dateRange.startDate, endDate: dateRange.endDate };
-  }
-  const now = new Date();
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const start = new Date(now.getFullYear(), now.getMonth() - 12, now.getDate());
-  const iso = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  return { startDate: iso(start), endDate: iso(end) };
-}
-
 function rangeUrl(dateRange: DateRange, rideFilter: RideFilter, refresh = false) {
   const trends = getTrendsRange(dateRange);
   const params = new URLSearchParams({
@@ -88,6 +73,22 @@ function rangeUrl(dateRange: DateRange, rideFilter: RideFilter, refresh = false)
   });
   if (refresh) params.set('refresh', 'true');
   return `/api/range?${params.toString()}`;
+}
+
+// ?mock=<preset> on the page URL is forwarded to /api/athlete so the
+// latest-ride card can be exercised against canned field configurations
+// (the real latest ride is static on intervals.icu). Read at fetch time,
+// so adding/removing the param needs only a reload. Dev-only: NODE_ENV is
+// inlined at build time, so production bundles drop this branch — and the
+// server silently ignores the param in production (see the athlete route).
+function athleteUrl(rideFilter: RideFilter, refresh = false): string {
+  const params = new URLSearchParams({ filter: rideFilter });
+  if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
+    const mock = new URLSearchParams(window.location.search).get('mock');
+    if (mock) params.set('mock', mock);
+  }
+  if (refresh) params.set('refresh', 'true');
+  return `/api/athlete?${params.toString()}`;
 }
 
 // One fetch, two outcomes: the endpoint's payload plus the SyncSection the
@@ -141,7 +142,7 @@ export default function Dashboard() {
     async function fetchAthlete() {
       try {
         const { res, json, section } = await fetchWithSyncSection<AthleteData>(
-          `/api/athlete?filter=${rideFilter}`
+          athleteUrl(rideFilter)
         );
         if (!mounted) return;
         setAthleteSync(section);
@@ -228,7 +229,7 @@ export default function Dashboard() {
     setRefreshing(true);
     try {
       const [athleteResult, rangeResult] = await Promise.all([
-        fetchWithSyncSection<AthleteData>(`/api/athlete?filter=${rideFilter}&refresh=true`),
+        fetchWithSyncSection<AthleteData>(athleteUrl(rideFilter, true)),
         fetchWithSyncSection<RangeData>(rangeUrl(dateRange, rideFilter, true)),
       ]);
       setAthleteSync(athleteResult.section);
@@ -321,16 +322,16 @@ export default function Dashboard() {
               <span>Console</span>
             </h1>
             <div className="title-side">
-              <span className="font-mono text-[11px] font-bold tracking-[0.2em] uppercase text-ink-muted whitespace-nowrap">
+              <span className="font-mono text-[12px] font-bold tracking-[0.2em] uppercase text-ink-2 whitespace-nowrap">
                 epicpedal
               </span>
               <p className="edition-script">Millennial Edition</p>
-              <span className="font-mono text-[11px] font-bold tracking-[0.2em] uppercase text-ink-muted whitespace-nowrap">
-                SERVICE PACK {APP_VERSION}
-              </span>
             </div>
             <TopbarActions />
           </div>
+          <p className="mt-1.5 mr-5 text-right font-mono text-[12px] font-bold tracking-[0.2em] uppercase text-ink-2 whitespace-nowrap">
+            SERVICE PACK {APP_VERSION}
+          </p>
           <div className="dither" />
 
           {/* Control strip: everything the mockup keeps under the title
@@ -376,7 +377,7 @@ export default function Dashboard() {
           </ControlStrip>
         </header>
 
-        <DocumentGroup title="Athlete" className="mb-8">
+        <DocumentGroup title="Field Report" className="mb-8">
           {latest && <LatestRideCard latest={latest} />}
 
           <TrainingLoadCard
@@ -386,13 +387,10 @@ export default function Dashboard() {
           />
         </DocumentGroup>
 
-        <DocumentGroup title="Trends">
+        <DocumentGroup title="Period Analytics">
           <section className="mb-8">
           <div className="section-head">
-            <h2>Training Stats</h2>
-            <span className="section-sub">
-              {data.periodLabel}
-            </span>
+            <h2>Aggregates — {data.periodLabel}</h2>
           </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

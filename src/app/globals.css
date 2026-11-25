@@ -292,8 +292,8 @@ html[data-theme="dark"] .logo { filter: invert(1); }
 .topbar h1 {
   flex: none;
   font-family: var(--font-instrument-serif), Georgia, serif;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 400;
   color: var(--text-primary);
   line-height: 1.22;
   letter-spacing: 0.02em;
@@ -368,8 +368,9 @@ html[data-theme="dark"] .seg-btn {
 /* ---- Dither band: where the modern gradient remembers its 16-color roots ---- */
 .dither {
   height: 8px;
-  /* Bottom margin clears the control strip that sits under the banner. */
-  margin: 14px 4px 20px;
+  /* Top margin is slim: the service-pack stamp sits between the banner
+     and this band. Bottom margin clears the control strip under it. */
+  margin: 8px 4px 20px;
   background: conic-gradient(var(--dith1) 25%, var(--dith2) 0 50%, var(--dith1) 0 75%, var(--dith2) 0);
   background-size: 4px 4px;
   border-radius: 2px;
@@ -378,7 +379,7 @@ html[data-theme="dark"] .seg-btn {
 /* The "special edition" flourish beside the header title. */
 .edition-script {
   font-family: var(--font-dancing-script), cursive;
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1.3;
   color: var(--accent);
 }
@@ -720,13 +721,6 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
   color: var(--text-muted);
 }
 
-/* Header type and padding relax on small screens. Above the phone
-   breakpoint the flat topbar items still wrap naturally; phones get the
-   pinned top-right stack below. */
-@media (max-width: 560px) {
-  .topbar h1 { font-size: 13px; }
-  .topbar { padding: 12px 14px; }
-}
 
 /* Phones: keep the header tools on the banner's first row, stacked
    top-right (info above repo) rather than dropping them under the title.

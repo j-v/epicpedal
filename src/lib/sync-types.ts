@@ -4,7 +4,7 @@
  * components (the Sync.log terminal).
  */
 
-export type SyncSource = 'cache' | 'upstream' | 'invalidate' | 'probe';
+export type SyncSource = 'cache' | 'upstream' | 'invalidate' | 'probe' | 'mock';
 
 export interface SyncEvent {
   /** What was read or fetched, e.g. "year 2026", "month 2026-11", "wellness". */
