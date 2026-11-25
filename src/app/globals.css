@@ -392,6 +392,17 @@ html[data-theme="dark"] .seg-btn {
   color: var(--accent);
 }
 
+/* The quarterly stamp filed under the flourish, in the same telegram-mono
+   voice as the topbar labels. */
+.edition-report {
+  font-family: var(--font-vt323), monospace;
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
 /* ---- 3.1 control strip ---- */
 .ctrl {
   display: flex;

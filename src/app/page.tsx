@@ -93,6 +93,14 @@ function athleteUrl(rideFilter: RideFilter, refresh = false): string {
   return `/api/athlete?${params.toString()}`;
 }
 
+// Masthead stamp under the edition flourish. Calendar quarters — Q1 is
+// Jan–Mar, Q4 is Oct–Dec — and the fiscal year is the calendar year, so
+// November 2026 reads "Q4 FY2026 Report".
+function quarterStamp(now: Date): string {
+  const quarter = Math.floor(now.getMonth() / 3) + 1;
+  return `Q${quarter} FY${now.getFullYear()} Report`;
+}
+
 // One fetch, two outcomes: the endpoint's payload plus the SyncSection the
 // terminal shows — the server's diagnostics report with client-measured
 // duration and status. Error responses carry a report too.
@@ -347,6 +355,7 @@ export default function Dashboard() {
                 epicpedal
               </span>
               <p className="edition-script">Millennial Edition</p>
+              <p className="edition-report">{quarterStamp(new Date())}</p>
             </div>
             <TopbarActions />
           </div>
