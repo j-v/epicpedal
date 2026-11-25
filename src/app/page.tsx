@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { ControlStrip } from '@/components/ControlStrip';
+import { DateRangePicker } from '@/components/DateRangePicker';
 import { DashboardCard } from '@/components/DashboardCard';
 import { DocumentGroup } from '@/components/DocumentGroup';
 import { TrainingLoadCard } from '@/components/TrainingLoadCard';
@@ -334,10 +335,7 @@ export default function Dashboard() {
           </p>
           <div className="dither" />
 
-          {/* Control strip: everything the mockup keeps under the title
-              banner — refresh/settings/print tools, the ride filter,
-              then the date-range chips and range indicator in the same
-              chassis. Print outputs the page in its current state. */}
+          {/* Control strip: the page-level tools under the title banner */}
           <ControlStrip>
             <button
               onClick={handleRefresh}
@@ -373,7 +371,6 @@ export default function Dashboard() {
                 </button>
               ))}
             </div>
-            <span className="tb-sep" />
           </ControlStrip>
         </header>
 
@@ -387,7 +384,9 @@ export default function Dashboard() {
           />
         </DocumentGroup>
 
+        {/* Range-bound data under one MDI parent */}
         <DocumentGroup title="Period Analytics">
+          <DateRangePicker className="mb-4" />
           <section className="mb-8">
           <div className="section-head">
             <h2>Aggregates — {data.periodLabel}</h2>
