@@ -96,39 +96,37 @@ export function LatestRideCard({ latest }: { latest: LatestActivity }) {
   const metrics = buildMetrics(latest, unitSystem);
 
   return (
-    <section className="mb-8">
-      <Panel title="Most Recent Ride">
-        <div className="ride-body">
-          <h3 className="ride-title">
-            {/* The ride title is the outbound link — an old-web hyperlink,
-                Netscape trio and all. Not the whole card. */}
-            <a
-              className="ride-link"
-              href={`https://intervals.icu/activities/${latest.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {latest.name}
-            </a>
-          </h3>
-          <p className="ride-date">
-            {formatDate(latest.date)} • {latest.type}
-          </p>
-          {metrics.length > 0 && (
-            <div className="ride-metrics">
-              {metrics.map(metric => (
-                <div key={metric.label} className="min-w-0">
-                  <div className="m-label">{metric.label}</div>
-                  <div className="plot m-field">
-                    <span className="m-value">{metric.value}</span>
-                    {metric.unit && <span className="m-unit">{metric.unit}</span>}
-                  </div>
+    <Panel title="Most Recent Ride">
+      <div className="ride-body">
+        <h3 className="ride-title">
+          {/* The ride title is the outbound link — an old-web hyperlink,
+              Netscape trio and all. Not the whole card. */}
+          <a
+            className="ride-link"
+            href={`https://intervals.icu/activities/${latest.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {latest.name}
+          </a>
+        </h3>
+        <p className="ride-date">
+          {formatDate(latest.date)} • {latest.type}
+        </p>
+        {metrics.length > 0 && (
+          <div className="ride-metrics">
+            {metrics.map(metric => (
+              <div key={metric.label} className="min-w-0">
+                <div className="m-label">{metric.label}</div>
+                <div className="plot m-field">
+                  <span className="m-value">{metric.value}</span>
+                  {metric.unit && <span className="m-unit">{metric.unit}</span>}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </Panel>
-    </section>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Panel>
   );
 }

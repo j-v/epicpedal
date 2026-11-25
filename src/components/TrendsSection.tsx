@@ -111,6 +111,9 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
       <div className="section-head">
         <h2>Monthly Trends — {titleRange}</h2>
       </div>
+      <div className="mb-6">
+        <CombinedZoneTrendChart data={months} />
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <TrendChart
           data={distanceData}
@@ -152,9 +155,6 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
           unit="rides"
           subtitle={subtitle}
         />
-      </div>
-      <div className="mt-6">
-        <CombinedZoneTrendChart data={months} />
       </div>
     </section>
   );

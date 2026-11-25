@@ -403,18 +403,8 @@ export default function Dashboard() {
           </ControlStrip>
         </header>
 
-        <DocumentGroup title="Field Report" className="mb-8">
-          {latest && <LatestRideCard latest={latest} />}
-
-          <TrainingLoadCard
-            ctl={athlete?.wellness?.ctl ?? null}
-            atl={athlete?.wellness?.atl ?? null}
-            tsb={athlete?.wellness?.tsb ?? null}
-          />
-        </DocumentGroup>
-
         {/* Range-bound data under one MDI parent */}
-        <DocumentGroup title="Period Analytics">
+        <DocumentGroup title="Period Analytics" className="mb-8">
           <DateRangePicker className="mb-4" />
           <section className="mb-8">
           <div className="section-head">
@@ -487,6 +477,18 @@ export default function Dashboard() {
             startDate={dateRange.startDate}
             endDate={dateRange.endDate}
           />
+        </DocumentGroup>
+
+        <DocumentGroup title="Field Report">
+          <div className={`grid grid-cols-1 gap-6 ${latest ? 'lg:grid-cols-2' : ''}`}>
+            {latest && <LatestRideCard latest={latest} />}
+
+            <TrainingLoadCard
+              ctl={athlete?.wellness?.ctl ?? null}
+              atl={athlete?.wellness?.atl ?? null}
+              tsb={athlete?.wellness?.tsb ?? null}
+            />
+          </div>
         </DocumentGroup>
 
         <SyncLog
