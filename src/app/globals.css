@@ -2,8 +2,9 @@
 
 /* ============================================================
    EPIC GLASS HYBRID v0.4 — Frutiger Aero corporate glass as the
-   base, Windows 3.1 heritage chrome popping out, and a subdued
-   phosphor-green DOS dark mode. The dark tokens live on
+   base, Windows 3.1 heritage chrome popping out, and a
+   phosphor-green DOS dark mode generated from one master color
+   lever (--phos-hue). The dark tokens live on
    html[data-theme="dark"]: the pre-paint init script in
    layout.tsx sets that attribute from the stored theme mode
    (Daylight / Phosphor / Auto), and the settings provider keeps
@@ -66,45 +67,86 @@
 
 html[data-theme="dark"] {
   /* Phosphor: the ink and edges glow green, the surfaces stay charcoal.
-     Keeping saturation in the foreground/text layer preserves the terminal
-     character without flooding the whole screen with green. */
+     Every green in this theme is a mix of ONE color — the --phos-hue
+     lever directly below — so the whole look retunes together. */
   color-scheme: dark;
-  --text-primary: #b9f2c9;
-  --text-secondary: #87c999;
-  --text-muted: #639b73;
-  --accent: #4dd97d;
-  --accent-bright: #9cf7b6;
-  --accent-deep: #3fae63;
+
+  /* ── Phosphor levers ────────────────────────────────────────────
+     --phos-hue is the master color: the logo runs at full strength,
+     and everything else green on screen is a mix of it against
+     white, charcoal, or transparency. One edit here re-tints the
+     entire dark theme — ink, accents, edges, glows, buttons, the
+     logo fill, even the matrix rain (MatrixRain.tsx reads this
+     value at runtime).
+
+     The fine-tune knobs are the mix percentages below:
+       · ink tiers   lower % = paler and calmer
+       · accents     % is how close to full neon they sit; all stay
+                     below the logo on purpose
+       · edge/glow   alpha strengths for borders, grids and halos
+     The logo is the only thing allowed at 100% --phos-hue (see the
+     .logo rule), so it stays the brightest object on screen no
+     matter how the knobs are set.
+     ────────────────────────────────────────────────────────────── */
+  --phos-hue: #39ff14;
+
+  /* Ink tiers, body text up to hover peaks. */
+  --phos-ink:      color-mix(in oklab, var(--phos-hue) 38%, white);
+  --phos-ink-hot:  color-mix(in oklab, var(--phos-hue) 60%, white);
+  --phos-ink-soft: color-mix(in oklab, var(--phos-hue) 45%, #77857b);
+  --phos-ink-dim:  color-mix(in oklab, var(--phos-hue) 34%, #55645a);
+
+  /* Accents — near-neon, a deliberate notch under the logo. */
+  --phos-accent:      color-mix(in oklab, var(--phos-hue) 72%, black);
+  --phos-accent-deep: color-mix(in oklab, var(--phos-hue) 48%, black);
+
+  /* Edges and washes: alpha tints of the hue. */
+  --phos-edge:      color-mix(in srgb, var(--phos-hue) 26%, transparent);
+  --phos-edge-soft: color-mix(in srgb, var(--phos-hue) 13%, transparent);
+
+  /* Glows: stat values get a soft bloom; the logo gets a tight core
+     plus a wide halo (both consumed by the .logo rule below). */
+  --phos-glow: 0 0 16px color-mix(in srgb, var(--phos-hue) 24%, transparent);
+  --logo-glow-core: 0 0 5px color-mix(in srgb, var(--phos-hue) 85%, transparent);
+  --logo-glow-halo: 0 0 16px color-mix(in srgb, var(--phos-hue) 30%, transparent);
+
+  /* Semantic tokens, all downstream of the levers above. */
+  --text-primary: var(--phos-ink);
+  --text-secondary: var(--phos-ink-soft);
+  --text-muted: var(--phos-ink-dim);
+  --accent: var(--phos-accent);
+  --accent-bright: var(--phos-ink-hot);
+  --accent-deep: var(--phos-accent-deep);
   --chassis: #161b18;
   --hi: #3b4740;
   --sh: #050806;
   --outline: #030504;
-  --title-bg: #2b4636;
-  --title-fg: #b9ebc8;
-  --title-inact-bg: #2b352e;
-  --title-inact-fg: #8dbb9b;
-  --panel-border: rgba(95, 225, 145, 0.28);
+  --title-bg: color-mix(in oklab, var(--phos-hue) 24%, #101711);
+  --title-fg: var(--phos-ink);
+  --title-inact-bg: color-mix(in oklab, var(--phos-hue) 12%, #242b25);
+  --title-inact-fg: var(--phos-ink-soft);
+  --panel-border: var(--phos-edge);
   --panel-bg-top: #111613;
   --panel-bg-bottom: #0b100d;
   --panel-shadow: 0 12px 34px rgba(0, 4, 2, 0.6), 0 2px 10px rgba(0, 4, 2, 0.45);
   --plot-bg: #060a08;
-  --grid-line: rgba(90, 205, 130, 0.16);
-  --chart-fit: #c5f2d1;
-  --chart-fat: #4dd97d;
-  --chart-form: #8fd3a4;
+  --grid-line: var(--phos-edge-soft);
+  --chart-fit: var(--phos-ink-hot);
+  --chart-fat: var(--phos-accent);
+  --chart-form: var(--phos-ink-soft);
   --dith1: #1b211d;
   --dith2: #0e1310;
-  --press1: #1d2821;
-  --press2: #2e4135;
-  --sb-ink: #a8e8bd;
-  --tool-ink: #a8e8bd;
-  --marker-start: #4dd97d;
-  --marker-end: #b9f2c9;
-  --value-glow: 0 0 16px rgba(80, 240, 140, 0.24);
-  --topbar-border: rgba(95, 225, 145, 0.24);
+  --press1: color-mix(in oklab, var(--phos-hue) 12%, #1c231e);
+  --press2: color-mix(in oklab, var(--phos-hue) 26%, #2a3430);
+  --sb-ink: var(--phos-ink);
+  --tool-ink: var(--phos-ink);
+  --marker-start: var(--phos-accent);
+  --marker-end: var(--phos-ink-hot);
+  --value-glow: var(--phos-glow);
+  --topbar-border: var(--phos-edge);
   --topbar-sheen: rgba(255, 255, 255, 0.08);
   --background: #0b100d;
-  --foreground: #b9f2c9;
+  --foreground: var(--phos-ink);
 }
 
 body {
@@ -121,7 +163,7 @@ body {
 
 html[data-theme="dark"] body {
   background:
-    radial-gradient(900px 480px at 50% -8%, rgba(125, 160, 140, 0.09), transparent 62%),
+    radial-gradient(900px 480px at 50% -8%, var(--phos-edge-soft), transparent 62%),
     linear-gradient(180deg, #040605 0%, #0a0f0c 55%, #0c1410 100%);
   background-attachment: fixed;
 }
@@ -203,7 +245,7 @@ html[data-theme="dark"] .panel {
 }
 /* Flat at night, like the panels it contains. */
 html[data-theme="dark"] .mdi-window {
-  background: rgba(100, 225, 150, 0.05);
+  background: color-mix(in srgb, var(--phos-hue) 5%, transparent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -272,7 +314,11 @@ button.mtb-box:active { box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0
 /* ---- Header / top banner ---- */
 .topbar {
   display: flex;
-  flex-wrap: wrap;
+  /* No wrapping: under pressure the edition column yields (shrinks and
+     wraps internally) instead, so the tool buttons never drop to their
+     own line. Wrapping wouldn't help anyway — flex lines are collected
+     at full content width before any shrinking is applied. */
+  flex-wrap: nowrap;
   align-items: center;
   gap: 12px 16px;
   padding: 14px;
@@ -285,17 +331,18 @@ button.mtb-box:active { box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0
 .logo {
   flex: none;
   display: block;
-  width: 72px;
-  height: 72px;
+  width: 88px;
+  height: 88px;
 }
-/* Dark mode swaps the plain white invert for a phosphor-green wash:
-   #logo-phosphor (defined beside the logo <img> in page.tsx) turns the
-   black silhouette into #39ff14, and two stacked halos — a tight core
-   and a wide bleed — sell the glow-in-the-dark phosphorescence. */
+/* Dark mode washes the logo in FULL-strength phosphor: #logo-phosphor
+   (defined beside the logo <img> in page.tsx) floods the silhouette
+   with var(--phos-hue) itself — the only element allowed to run the
+   lever at 100% — so nothing else on screen can out-bright it. The
+   halos are levers too (--logo-glow-core/-halo above). */
 html[data-theme="dark"] .logo {
   filter: url(#logo-phosphor)
-    drop-shadow(0 0 5px rgba(57, 255, 20, 0.85))
-    drop-shadow(0 0 16px rgba(57, 255, 20, 0.3));
+    drop-shadow(var(--logo-glow-core))
+    drop-shadow(var(--logo-glow-halo));
 }
 
 .topbar h1 {
@@ -312,10 +359,10 @@ html[data-theme="dark"] .logo {
 /* Tighten just the logo-to-title gap; leave the other topbar gaps as they are. */
 .topbar .logo + h1 { margin-left: -12px; }
 .title-side {
-  flex: none;
+  flex: 0 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
   padding-left: 14px;
   border-left: 1px solid var(--grid-line);
   min-width: 0;
@@ -363,8 +410,8 @@ html[data-theme="dark"] .seg {
   cursor: pointer;
 }
 html[data-theme="dark"] .seg-btn {
-  /* Inactive labels need light ink on the black bar. */
-  color: rgba(255, 255, 255, 0.62);
+  /* Inactive labels: soft phosphor ink on the black bar. */
+  color: var(--phos-ink-soft);
 }
 .seg-btn.active {
   color: #fff;
@@ -388,7 +435,7 @@ html[data-theme="dark"] .seg-btn {
 /* The "special edition" flourish beside the header title. */
 .edition-script {
   font-family: var(--font-dancing-script), cursive;
-  font-size: 20px;
+  font-size: 28px;
   line-height: 1.3;
   color: var(--accent);
 }
@@ -397,7 +444,7 @@ html[data-theme="dark"] .seg-btn {
    voice as the topbar labels. */
 .edition-report {
   font-family: var(--font-vt323), monospace;
-  font-size: 12px;
+  font-size: 16px;
   line-height: 1.2;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -487,6 +534,8 @@ html[data-theme="dark"] .seg-btn {
   cursor: pointer;
 }
 .chunk:hover { box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--sh), 0 0 0 2px rgba(43, 159, 216, 0.35); }
+/* At night the hover ring joins the phosphor family instead of aqua. */
+html[data-theme="dark"] .chunk:hover { box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--sh), 0 0 0 2px var(--phos-edge); }
 .chunk.on {
   box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0 var(--hi);
   background: conic-gradient(var(--press1) 25%, var(--press2) 0 50%, var(--press1) 0 75%, var(--press2) 0);
@@ -513,12 +562,21 @@ html[data-theme="dark"] .seg-btn {
 .aqua-btn:active { box-shadow: inset 0 2px 6px rgba(10, 60, 100, 0.35); }
 .aqua-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* Phosphor glossy buttons at night: the aqua gradients go green. */
+/* Phosphor glossy buttons at night: the whole face stays in the BRIGHT
+   band of the lever — a lit keycap rather than a deep glossy ramp — so
+   the dark ink label is readable across the full height of the button
+   (no half-on-pale / half-on-deep straddle). Depth comes from the
+   inset shadows and the deep border, not from dark gradient stops. */
 html[data-theme="dark"] .aqua-btn,
 html[data-theme="dark"] .seg-btn.active {
-  background: linear-gradient(180deg, #a5f0bc 0%, #6dd88f 48%, #4cc472 52%, #379654 100%);
-  border-color: #3f8a56;
-  text-shadow: 0 1px 1px rgba(10, 50, 25, 0.45);
+  background: linear-gradient(180deg,
+    color-mix(in oklab, var(--phos-hue) 22%, white) 0%,
+    color-mix(in oklab, var(--phos-hue) 45%, white) 48%,
+    color-mix(in oklab, var(--phos-hue) 55%, white) 52%,
+    color-mix(in oklab, var(--phos-hue) 66%, white) 100%);
+  border-color: var(--phos-accent-deep);
+  color: #06180c;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -6px 12px rgba(20, 40, 28, 0.18), 0 2px 6px rgba(0, 8, 4, 0.4);
 }
 
@@ -603,11 +661,11 @@ html[data-theme="dark"] button.date-chip:hover { filter: brightness(1.3); }
 .ride-link:active,
 .classic-link:active { color: #ff0000; }
 html[data-theme="dark"] .ride-link,
-html[data-theme="dark"] .classic-link { color: #8fe8a4; }
+html[data-theme="dark"] .classic-link { color: var(--phos-accent); }
 html[data-theme="dark"] .ride-link:visited,
-html[data-theme="dark"] .classic-link:visited { color: #4dd97d; }
+html[data-theme="dark"] .classic-link:visited { color: var(--phos-accent-deep); }
 html[data-theme="dark"] .ride-link:active,
-html[data-theme="dark"] .classic-link:active { color: #d8ffe8; }
+html[data-theme="dark"] .classic-link:active { color: var(--phos-ink-hot); }
 
 /* ---- About dialog copy ---- */
 .about-hero {
@@ -677,9 +735,11 @@ html[data-theme="dark"] .classic-link:active { color: #d8ffe8; }
 .tsb-optimal { color: #2f7d3c; }
 .tsb-risk { color: #c7352c; }
 html[data-theme="dark"] .tsb-trans { color: #d2c47a; }
-html[data-theme="dark"] .tsb-fresh { color: #6cd6bb; }
-html[data-theme="dark"] .tsb-grey { color: #87c999; }
-html[data-theme="dark"] .tsb-optimal { color: #4dd97d; }
+/* "Fresh" stays teal to keep the status hues separable, but leans
+   toward the lever. */
+html[data-theme="dark"] .tsb-fresh { color: color-mix(in oklab, var(--phos-hue) 45%, #6cd6bb); }
+html[data-theme="dark"] .tsb-grey { color: var(--phos-ink-soft); }
+html[data-theme="dark"] .tsb-optimal { color: var(--phos-accent); }
 html[data-theme="dark"] .tsb-risk { color: #f0a08a; }
 .ink-danger { color: #c7352c; }
 html[data-theme="dark"] .ink-danger { color: #f59a86; }
@@ -693,11 +753,13 @@ html[data-theme="dark"] .ink-danger { color: #f59a86; }
 .z6 { background: linear-gradient(180deg, #f28c7f 0%, #dd4038 60%, #cc362e 100%); }
 .z7 { background: linear-gradient(180deg, #bd6a60 0%, #7e2a28 60%, #6d2321 100%); }
 
-/* Desaturated cool-to-warm zone ramp at night: the hue order survives,
-   but every rung is pulled toward neutral so green no longer dominates. */
+/* Cool-to-warm zone ramp at night: the warm rungs stay muted, but the
+   teal (z2) and green (z3) rungs mix toward --phos-hue so the family
+   greens lead; each stop blends with its original to keep the ramp's
+   lightness steps intact. */
 html[data-theme="dark"] .z1 { background: linear-gradient(180deg, #626a64 0%, #4b544e 60%, #3d453f 100%); }
-html[data-theme="dark"] .z2 { background: linear-gradient(180deg, #779d91 0%, #5b8378 60%, #496a61 100%); }
-html[data-theme="dark"] .z3 { background: linear-gradient(180deg, #86ab93 0%, #66977a 60%, #52795f 100%); }
+html[data-theme="dark"] .z2 { background: linear-gradient(180deg, color-mix(in oklab, var(--phos-hue) 30%, #779d91) 0%, color-mix(in oklab, var(--phos-hue) 30%, #5b8378) 60%, color-mix(in oklab, var(--phos-hue) 30%, #496a61) 100%); }
+html[data-theme="dark"] .z3 { background: linear-gradient(180deg, color-mix(in oklab, var(--phos-hue) 55%, #86ab93) 0%, color-mix(in oklab, var(--phos-hue) 55%, #66977a) 60%, color-mix(in oklab, var(--phos-hue) 55%, #52795f) 100%); }
 html[data-theme="dark"] .z4 { background: linear-gradient(180deg, #aab494 0%, #889473 60%, #707b5f 100%); }
 html[data-theme="dark"] .z5 { background: linear-gradient(180deg, #c4b78b 0%, #a29770 60%, #867b5b 100%); }
 html[data-theme="dark"] .z6 { background: linear-gradient(180deg, #c7a18a 0%, #a67f68 60%, #896752 100%); }
@@ -754,7 +816,6 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
    The edition column gives up width first and ellipsizes its lines, so the
    buttons always win. */
 @media (max-width: 480px) {
-  .topbar { flex-wrap: nowrap; }
   /* Slightly larger targets for thumbs; the stacked pair stays
      logo-height. */
   .topbar-actions .tool-btn {
@@ -772,10 +833,14 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
     text-overflow: ellipsis;
   }
   /* The script flourish is the exception: let it wrap onto a second
-     line ("Millennial" / "Edition") rather than clip it away. */
+     line ("Millennial" / "Edition") rather than clip it away. The banner
+     sizes here keep the compact phone metrics, so the two-line wrap and
+     the stamp's ellipsis stay as tuned. */
   .title-side .edition-script {
     white-space: normal;
+    font-size: 20px;
   }
+  .title-side .edition-report { font-size: 12px; }
   /* No hover on touch, and a bubble under the top button would cover the
      button below it anyway. */
   .topbar-actions .tool-btn[data-tip]::after { display: none; }
@@ -894,7 +959,7 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
 }
 
 html[data-theme="dark"] .rdp-root {
-  --rdp-accent-background-color: #1d2821;
+  --rdp-accent-background-color: var(--press1);
 }
 
 html[data-theme="dark"] .rdp-months {
@@ -909,7 +974,7 @@ html[data-theme="dark"] .rdp-button_next,
 html[data-theme="dark"] .rdp-button_previous {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.15);
-  color: #b9f2c9;
+  color: var(--text-primary);
 }
 
 html[data-theme="dark"] .rdp-button_next:hover,
@@ -921,28 +986,28 @@ html[data-theme="dark"] .rdp-button_previous:hover {
 
 html[data-theme="dark"] .rdp-button_next .rdp-chevron,
 html[data-theme="dark"] .rdp-button_previous .rdp-chevron {
-  fill: #a8e8bd;
+  fill: var(--sb-ink);
 }
 
 html[data-theme="dark"] .rdp-dropdowns .rdp-chevron {
-  fill: #a8e8bd;
+  fill: var(--sb-ink);
 }
 
 html[data-theme="dark"] .rdp-dropdown option {
   background: #0d1310;
-  color: #b9f2c9;
+  color: var(--text-primary);
 }
 
 html[data-theme="dark"] .rdp-caption_label {
-  color: #b9f2c9;
+  color: var(--text-primary);
 }
 
 html[data-theme="dark"] .rdp-weekday {
-  color: #87c999;
+  color: var(--text-secondary);
 }
 
 html[data-theme="dark"] .rdp-day_button {
-  color: #b9f2c9;
+  color: var(--text-primary);
 }
 
 html[data-theme="dark"] .rdp-day_button:hover:not(:disabled) {
@@ -951,7 +1016,8 @@ html[data-theme="dark"] .rdp-day_button:hover:not(:disabled) {
 
 html[data-theme="dark"] .rdp-selected .rdp-day_button {
   background: var(--accent);
-  color: #ffffff;
+  /* Dark ink on the hot chip: the selected day reads as lit phosphor. */
+  color: #06180c;
 }
 
 html[data-theme="dark"] .rdp-today:not(.rdp-outside) .rdp-day_button {
@@ -959,7 +1025,7 @@ html[data-theme="dark"] .rdp-today:not(.rdp-outside) .rdp-day_button {
 }
 
 html[data-theme="dark"] .rdp-outside .rdp-day_button {
-  color: #639b72;
+  color: var(--text-muted);
 }
 
 /* ---- Print: the dashboard goes to paper exactly as rendered ----
@@ -1051,11 +1117,11 @@ html[data-theme="dark"] .rdp-outside .rdp-day_button {
 /* Phosphor night: the screen glows green with the rest of the app. */
 html[data-theme="dark"] .screen {
   background: #020803;
-  box-shadow: inset 0 0 40px rgba(80, 255, 140, 0.13);
+  box-shadow: inset 0 0 40px var(--phos-edge-soft);
 }
-html[data-theme="dark"] .screen pre { color: #c8ffd4; }
-html[data-theme="dark"] .c-cyan { color: #8fe8a4; }
-html[data-theme="dark"] .c-ok { color: #3fe05f; }
-html[data-theme="dark"] .c-dim { color: #2f6f45; }
-html[data-theme="dark"] .c-yel { color: #d8ffe8; }
-html[data-theme="dark"] .cursor { background: #8fe8a4; }
+html[data-theme="dark"] .screen pre { color: var(--phos-ink); }
+html[data-theme="dark"] .c-cyan { color: var(--phos-ink-hot); }
+html[data-theme="dark"] .c-ok { color: var(--phos-accent); }
+html[data-theme="dark"] .c-dim { color: var(--phos-ink-dim); }
+html[data-theme="dark"] .c-yel { color: var(--phos-ink); }
+html[data-theme="dark"] .cursor { background: var(--phos-ink-hot); }

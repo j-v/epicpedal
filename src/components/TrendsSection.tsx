@@ -25,9 +25,11 @@ interface TrendsSectionProps {
   endDate: string;
 }
 
-// Trend line strokes: era hues by day, desaturated phosphor-family hues by
-// night. SVG stroke attributes cannot consume CSS variables, so the pair is
-// selected in JS with the usePrefersDark hook.
+// Trend line strokes: era hues by day, phosphor-night hues by night.
+// SVG stroke attributes cannot consume CSS variables, so the pair is
+// selected in JS with the usePrefersDark hook — keep `time` in step
+// with --phos-hue (globals.css) by hand; the warm series stay muted
+// so the five lines remain distinguishable.
 const TREND_COLORS = {
   light: {
     distance: '#ef7d22',
@@ -38,9 +40,9 @@ const TREND_COLORS = {
   },
   dark: {
     distance: '#c7a28c', // terracotta
-    time: '#74b492', // soft phosphor
+    time: '#4fe07a', // phosphor green — echoes --phos-hue
     load: '#aab494', // olive
-    elevation: '#779d91', // muted teal
+    elevation: '#66c4a6', // teal pulled toward the phosphor family
     rides: '#c4b78b', // muted amber
   },
 } as const;

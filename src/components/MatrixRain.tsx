@@ -13,7 +13,20 @@ const BASE_ALPHA = 0.11;
 // Leading glyph is only a touch brighter than the trail — enough to read as
 // a head without the bright "bullet" that made the streaks pop too hard.
 const HEAD_ALPHA = 0.17;
-const RAIN_RGB = '155, 190, 168';
+// Fallback if the lever below can't be parsed (e.g. light mode, where
+// --phos-hue is undefined and the rain never runs anyway).
+const CALM_RAIN_RGB = '155, 190, 168';
+// The rain follows the theme's master color lever (--phos-hue in
+// globals.css) so the backdrop always matches the ink. Custom properties
+// come back as authored (e.g. "#39ff14"), so a tiny hex parse covers
+// every realistic lever value; anything else keeps CALM_RAIN_RGB.
+const rainRgbFromLever = (raw: string): string => {
+  const hex = raw.trim().replace(/^#/, '');
+  const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex;
+  return /^[0-9a-f]{6}$/i.test(full)
+    ? [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)).join(', ')
+    : CALM_RAIN_RGB;
+};
 // The glyphs crawl at a few rows per second — 60fps buys nothing visible
 // and burns ~1000 fillText calls per frame on the main thread.
 const FRAME_INTERVAL = 1000 / 30;
@@ -40,6 +53,7 @@ export default function MatrixRain() {
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let columns: Column[] = [];
+    let rainRgb = CALM_RAIN_RGB;
     let width = 0;
     let height = 0;
     let rows = 0;
@@ -63,7 +77,7 @@ export default function MatrixRain() {
           if (row < 0 || row > rows) continue;
           const fade = 1 - i / col.length;
           const alpha = i === 0 ? HEAD_ALPHA : BASE_ALPHA * fade * fade;
-          ctx.fillStyle = `rgba(${RAIN_RGB}, ${alpha.toFixed(3)})`;
+          ctx.fillStyle = `rgba(${rainRgb}, ${alpha.toFixed(3)})`;
           ctx.fillText(col.glyphs[wrap(row, col.glyphs.length)], col.x, row * LINE_HEIGHT);
         }
       }
@@ -117,6 +131,11 @@ export default function MatrixRain() {
     };
 
     const sync = () => {
+      // Re-read on every sync (cheap): the lever only exists in dark
+      // mode, and the observer fires on each theme flip.
+      rainRgb = rainRgbFromLever(
+        getComputedStyle(document.documentElement).getPropertyValue('--phos-hue')
+      );
       const shouldRun =
         document.documentElement.dataset.theme === 'dark' &&
         !reducedMotion.matches &&

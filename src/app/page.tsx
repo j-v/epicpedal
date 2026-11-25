@@ -324,16 +324,18 @@ export default function Dashboard() {
             {/* Dark theme color for the logo below: an <img>'s pixels can't
                 be recolored from CSS alone, so the wash is an SVG filter
                 defined here and applied as url(#logo-phosphor) from
-                globals.css. Zero-size and off-flow: invisible. */}
+                globals.css. The flood paints var(--phos-hue) — the master
+                phosphor lever — so the logo moves with the whole theme;
+                the flood-color attribute doubles as the fallback if a
+                browser can't style filter primitives. Zero-size and
+                off-flow: invisible. */}
             <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
               <filter id="logo-phosphor" colorInterpolationFilters="sRGB">
-                {/* Rows turn every opaque pixel into #39ff14 (57,255,20)
-                    while passing alpha through, so the silhouette keeps
-                    its exact shape and anti-aliasing. */}
-                <feColorMatrix
-                  type="matrix"
-                  values="0 0 0 0 0.224 0 0 0 0 1 0 0 0 0 0.078 0 0 0 1 0"
-                />
+                {/* Flood fills with the lever color; composite-in keeps the
+                    silhouette's alpha, so shape and anti-aliasing stay
+                    exact. */}
+                <feFlood floodColor="#39ff14" style={{ floodColor: 'var(--phos-hue)' }} result="tint" />
+                <feComposite in="tint" in2="SourceGraphic" operator="in" />
               </filter>
             </svg>
             <Image
@@ -351,16 +353,13 @@ export default function Dashboard() {
               <span>Console</span>
             </h1>
             <div className="title-side">
-              <span className="font-mono text-[12px] font-bold tracking-[0.2em] uppercase text-ink-2 whitespace-nowrap">
-                epicpedal
-              </span>
               <p className="edition-script">Millennial Edition</p>
               <p className="edition-report">{quarterStamp(new Date())}</p>
             </div>
             <TopbarActions />
           </div>
           <p className="mt-1.5 mr-5 text-right font-mono text-[12px] font-bold tracking-[0.2em] uppercase text-ink-2 whitespace-nowrap">
-            SERVICE PACK {APP_VERSION}
+            EPICPEDAL SERVICE PACK {APP_VERSION}
           </p>
           <div className="dither" />
 
