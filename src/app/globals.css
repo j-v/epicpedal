@@ -661,12 +661,12 @@ html[data-theme="dark"] .classic-link:active { color: #d8ffe8; }
 /* TSB form band colors: era hues by day, phosphor-harmonized hues by night. */
 .tsb-trans { color: #9a6b0f; }
 .tsb-fresh { color: var(--accent-deep); }
-.tsb-neutral { color: var(--text-secondary); }
+.tsb-grey { color: var(--text-secondary); }
 .tsb-optimal { color: #2f7d3c; }
 .tsb-risk { color: #c7352c; }
 html[data-theme="dark"] .tsb-trans { color: #d2c47a; }
 html[data-theme="dark"] .tsb-fresh { color: #6cd6bb; }
-html[data-theme="dark"] .tsb-neutral { color: #87c999; }
+html[data-theme="dark"] .tsb-grey { color: #87c999; }
 html[data-theme="dark"] .tsb-optimal { color: #4dd97d; }
 html[data-theme="dark"] .tsb-risk { color: #f0a08a; }
 .ink-danger { color: #c7352c; }
