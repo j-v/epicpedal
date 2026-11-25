@@ -275,7 +275,7 @@ button.mtb-box:active { box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 16px;
-  padding: 14px 20px;
+  padding: 14px;
   border-color: var(--topbar-border);
   box-shadow: inset 0 1px 0 var(--topbar-sheen), inset 0 -1px 0 rgba(110, 160, 200, 0.1), var(--panel-shadow);
   /* The tool buttons up here grow bubble help below themselves; the
@@ -297,14 +297,16 @@ html[data-theme="dark"] .logo {
     drop-shadow(0 0 5px rgba(57, 255, 20, 0.85))
     drop-shadow(0 0 16px rgba(57, 255, 20, 0.3));
 }
+
 .topbar h1 {
   flex: none;
   font-family: var(--font-instrument-serif), Georgia, serif;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 400;
   color: var(--text-primary);
-  line-height: 1.22;
+  line-height: 1.1;
   letter-spacing: 0.02em;
+  -webkit-font-smoothing: auto;
 }
 .topbar h1 > span { display: block; }
 /* Tighten just the logo-to-title gap; leave the other topbar gaps as they are. */
@@ -319,18 +321,17 @@ html[data-theme="dark"] .logo {
   min-width: 0;
 }
 
-/* Header tools (GitHub, About) pinned to the banner's right edge. When the
-   bar wraps they take their own right-aligned line instead of squeezing
-   the title block. */
 .topbar-actions {
   flex: none;
   margin-left: auto;
   display: flex;
+  flex-direction: column-reverse;
   align-items: center;
-  gap: 8px;
+  align-self: flex-start;
+  gap: 6px;
 }
 
-/* Segmented pill control (ride filter) — frosted glass by day, black bar
+/* Segmented pill control  — frosted glass by day, black bar
    at night (recessed field against the phosphor chassis). */
 .seg {
   display: flex;
@@ -754,12 +755,8 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
    buttons always win. */
 @media (max-width: 480px) {
   .topbar { flex-wrap: nowrap; }
-  .topbar-actions {
-    flex-direction: column-reverse;
-    align-self: flex-start;
-    gap: 6px;
-  }
-  /* Slightly larger targets for thumbs; the pair stays logo-height. */
+  /* Slightly larger targets for thumbs; the stacked pair stays
+     logo-height. */
   .topbar-actions .tool-btn {
     width: 34px;
     height: 30px;
@@ -773,6 +770,11 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* The script flourish is the exception: let it wrap onto a second
+     line ("Millennial" / "Edition") rather than clip it away. */
+  .title-side .edition-script {
+    white-space: normal;
   }
   /* No hover on touch, and a bubble under the top button would cover the
      button below it anyway. */
