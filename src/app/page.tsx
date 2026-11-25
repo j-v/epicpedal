@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { ControlStrip } from '@/components/ControlStrip';
 import { DateRangePicker } from '@/components/DateRangePicker';
 import { DashboardCard } from '@/components/DashboardCard';
@@ -327,10 +328,14 @@ export default function Dashboard() {
                 />
               </filter>
             </svg>
-            {/* Local decorative SVG: a plain <img> is the right tool here
-                (no raster optimization applies to vector logos). */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/epic-logo.svg" alt="EPIC logo" width={64} height={64} className="logo" />
+            <Image
+              src="/epic-logo.svg"
+              alt="EPIC logo"
+              width={64}
+              height={64}
+              className="logo"
+              loading="eager"
+            />
             <h1>
               <span>Enterprise</span>
               <span>Pedaling</span>

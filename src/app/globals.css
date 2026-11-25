@@ -598,6 +598,13 @@ html[data-theme="dark"] .ride-link:active,
 html[data-theme="dark"] .classic-link:active { color: #d8ffe8; }
 
 /* ---- About dialog copy ---- */
+.about-hero {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
 .about-copy {
   font-size: 14px;
   line-height: 1.6;

@@ -88,8 +88,9 @@ export function getDateRangeForPreset(preset: DatePreset): DateRange {
       return { startDate: toISODate(subtractMonths(todayObj, 12)), endDate: today, preset };
     case 'allTime':
       return { startDate: '2020-01-01', endDate: today, preset };
+    // Unknown values fall back to the app default: YTD.
     default:
-      return { startDate: toISODate(getStartOfWeek(todayObj)), endDate: today, preset: 'week' };
+      return { startDate: `${now.getFullYear()}-01-01`, endDate: today, preset: 'year' };
   }
 }
 
@@ -100,7 +101,7 @@ export function getDateRangeForPreset(preset: DatePreset): DateRange {
 // skeleton content, stored values must instead be applied post-mount.
 function getInitialDateRange(): DateRange {
   if (typeof window === 'undefined') {
-    return getDateRangeForPreset('week');
+    return getDateRangeForPreset('year');
   }
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored) {
@@ -120,7 +121,8 @@ function getInitialDateRange(): DateRange {
     } catch {
     }
   }
-  return getDateRangeForPreset('week');
+  // No stored range (or a corrupt one): YTD.
+  return getDateRangeForPreset('year');
 }
 
 // The trends window: the selected range for allTime/custom, the trailing

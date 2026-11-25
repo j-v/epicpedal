@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import Image from 'next/image';
 import { Panel } from './Panel';
 import { APP_VERSION } from '@/lib/version';
 import { INTERVALS_URL, ISSUES_URL, REPO_URL } from '@/lib/links';
@@ -45,6 +46,14 @@ export function InfoDialog({ isOpen, onClose }: InfoDialogProps) {
       />
       <Panel title="About" collapsible={false} className="relative w-full max-w-md mx-4">
         <div className="p-6">
+          <Image
+            src="/super-gravel-cropped.jpg"
+            alt="The bike and the human behind these stats"
+            width={591}
+            height={619}
+            sizes="(max-width: 480px) calc(100vw - 80px), 400px"
+            className="about-hero"
+          />
           <div className="about-copy">
             <p>
               This dashboard shows my personal training stats, synced from{' '}
