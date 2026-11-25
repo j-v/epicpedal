@@ -312,6 +312,21 @@ export default function Dashboard() {
       <div className="relative z-[1] max-w-6xl mx-auto px-4 py-8">
         <header className="mb-8">
           <div className="panel topbar">
+            {/* Dark theme color for the logo below: an <img>'s pixels can't
+                be recolored from CSS alone, so the wash is an SVG filter
+                defined here and applied as url(#logo-phosphor) from
+                globals.css. Zero-size and off-flow: invisible. */}
+            <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+              <filter id="logo-phosphor" colorInterpolationFilters="sRGB">
+                {/* Rows turn every opaque pixel into #39ff14 (57,255,20)
+                    while passing alpha through, so the silhouette keeps
+                    its exact shape and anti-aliasing. */}
+                <feColorMatrix
+                  type="matrix"
+                  values="0 0 0 0 0.224 0 0 0 0 1 0 0 0 0 0.078 0 0 0 1 0"
+                />
+              </filter>
+            </svg>
             {/* Local decorative SVG: a plain <img> is the right tool here
                 (no raster optimization applies to vector logos). */}
             {/* eslint-disable-next-line @next/next/no-img-element */}

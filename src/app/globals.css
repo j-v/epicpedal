@@ -285,10 +285,18 @@ button.mtb-box:active { box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0
 .logo {
   flex: none;
   display: block;
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
 }
-html[data-theme="dark"] .logo { filter: invert(1); }
+/* Dark mode swaps the plain white invert for a phosphor-green wash:
+   #logo-phosphor (defined beside the logo <img> in page.tsx) turns the
+   black silhouette into #39ff14, and two stacked halos — a tight core
+   and a wide bleed — sell the glow-in-the-dark phosphorescence. */
+html[data-theme="dark"] .logo {
+  filter: url(#logo-phosphor)
+    drop-shadow(0 0 5px rgba(57, 255, 20, 0.85))
+    drop-shadow(0 0 16px rgba(57, 255, 20, 0.3));
+}
 .topbar h1 {
   flex: none;
   font-family: var(--font-instrument-serif), Georgia, serif;
