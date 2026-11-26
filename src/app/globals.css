@@ -330,8 +330,10 @@ button.mtb-box:active { box-shadow: inset 1px 1px 0 var(--sh), inset -1px -1px 0
 .logo {
   flex: none;
   display: block;
-  width: 88px;
-  height: 88px;
+  /* 74px + the 2px gap + the 12px caption = 88px, the height of the
+     four-line name — so with both bottom-aligned their tops line up. */
+  width: 74px;
+  height: 74px;
 }
 /* Dark mode washes the logo in FULL-strength phosphor: #logo-phosphor
    (defined beside the logo <img> in page.tsx) floods the silhouette
@@ -344,8 +346,34 @@ html[data-theme="dark"] .logo {
     drop-shadow(var(--logo-glow-halo));
 }
 
+/* Brand caption under the logo; both it and the product name sit on the
+   same baseline at the bottom of the banner. */
+.logo-stack {
+  flex: none;
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.brand {
+  margin: 0;
+  font-family: var(--font-ubuntu), "Segoe UI", "Frutiger", sans-serif;
+  font-size: 12px;
+  font-weight: bold;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  /* The 12px caption sits lower than the 20px serif baseline even with
+     their box bottoms aligned; lift it to match the last line ("Console"). */
+  position: relative;
+  top: -3px;
+}
+
 .topbar h1 {
   flex: none;
+  align-self: flex-end;
   font-family: var(--font-instrument-serif), Georgia, serif;
   font-size: 20px;
   font-weight: 400;
@@ -356,7 +384,7 @@ html[data-theme="dark"] .logo {
 }
 .topbar h1 > span { display: block; }
 /* Tighten just the logo-to-title gap; leave the other topbar gaps as they are. */
-.topbar .logo + h1 { margin-left: -12px; }
+.topbar .logo-stack + h1 { margin-left: -12px; }
 .title-side {
   flex: 0 1 auto;
   display: flex;
@@ -859,8 +887,8 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
 
 /* Phones: keep the header tools on the banner's first row, stacked
    top-right (info above repo) rather than dropping them under the title.
-   The edition column gives up width first and ellipsizes its lines, so the
-   buttons always win. */
+   The edition column gives up width first; the script and the reporting
+   tag wrap instead of being clipped, so the buttons always win. */
 @media (max-width: 480px) {
   /* Slightly larger targets for thumbs; the stacked pair stays
      logo-height. */
@@ -878,13 +906,20 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* The script flourish is the exception: let it wrap onto a second
-     line ("Millennial" / "Edition") rather than clip it away. The banner
-     sizes here keep the compact phone metrics, so the two-line wrap and
-     the stamp's ellipsis stay as tuned. */
+  /* Both edition lines wrap on phones: "Millennial" / "Edition" and
+     "Cycling Reporting" / "Hub" instead of an ellipsis. */
   .title-side .edition-script {
     white-space: normal;
     font-size: 20px;
+  }
+  .title-side .edition-tag {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    /* Tight enough for "Reporting Hub" to stay on one line in the narrow
+       phone column. */
+    font-size: 10px;
+    letter-spacing: 0.06em;
   }
   /* No hover on touch, and a bubble under the top button would cover the
      button below it anyway. */

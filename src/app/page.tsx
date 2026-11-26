@@ -389,14 +389,17 @@ export default function Dashboard() {
                 <feComposite in="tint" in2="SourceGraphic" operator="in" />
               </filter>
             </svg>
-            <Image
-              src="/epic-logo.svg"
-              alt="EPIC logo"
-              width={64}
-              height={64}
-              className="logo"
-              loading="eager"
-            />
+            <div className="logo-stack">
+              <Image
+                src="/epic-logo.svg"
+                alt="EPIC logo"
+                width={64}
+                height={64}
+                className="logo"
+                loading="eager"
+              />
+              <p className="brand">EpicPedal</p>
+            </div>
             <h1>
               <span>Enterprise</span>
               <span>Pedaling</span>
@@ -405,7 +408,7 @@ export default function Dashboard() {
             </h1>
             <div className="title-side">
               <p className="edition-script">Millennial Edition</p>
-              <p className="edition-tag">EpicPedal OS</p>
+              <p className="edition-tag">Cyclist <span className="whitespace-nowrap">Reporting Hub</span></p>
             </div>
             <TopbarActions />
           </div>
