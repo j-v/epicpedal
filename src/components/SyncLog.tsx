@@ -182,7 +182,7 @@ export function SyncLog({
   fitnessLine,
   className,
 }: SyncLogProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const handleToggle = () => setCollapsed((value) => !value);
 
   const [selection, setSelection] = useState({ rangeArg, rideFilter, busy });
