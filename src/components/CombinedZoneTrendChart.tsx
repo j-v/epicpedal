@@ -23,13 +23,16 @@ interface CombinedZoneTrendChartProps {
     month: string;
     combinedZoneTime: number[];
   }[];
+  /** False until the page's gate opens — the console's opening print
+   *  owns the main thread first. Until then show loading message */
+  build: boolean;
 }
 
 function toHours(seconds: number): number {
   return Math.round(seconds / 3600 * 10) / 10;
 }
 
-export const CombinedZoneTrendChart = memo(function CombinedZoneTrendChart({ data }: CombinedZoneTrendChartProps) {
+export const CombinedZoneTrendChart = memo(function CombinedZoneTrendChart({ data, build }: CombinedZoneTrendChartProps) {
   const isDark = usePrefersDark();
   const zoneColors = isDark ? DARK_ZONE_COLORS : LIGHT_ZONE_COLORS;
 
@@ -46,47 +49,49 @@ export const CombinedZoneTrendChart = memo(function CombinedZoneTrendChart({ dat
       <div className="card-body">
         <div className="plot p-2">
           <div className="epic-chart h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="month"
-                  tickLine={false}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  width={50}
-                  tickFormatter={(v: number) => `${v}h`}
-                />
-                <Tooltip
-                  cursor={{ fill: 'var(--grid-line)' }}
-                  contentStyle={{
-                    background: 'var(--panel-bg-top)',
-                    border: '1px solid var(--panel-border)',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    color: 'var(--text-primary)',
-                  }}
-                  labelStyle={{ fontWeight: 600, marginBottom: '4px', color: 'var(--text-primary)' }}
-                  formatter={(value, name) => {
-                    const zoneIndex = parseInt(String(name).replace('zone', '')) - 1;
-                    const zoneLabel = ZONE_LABELS[zoneIndex] || String(name);
-                    return [`${Number(value).toFixed(1)}h`, zoneLabel];
-                  }}
-                />
-                {zoneColors.map((color, i) => (
-                  <Bar
-                    key={i}
-                    dataKey={`zone${i + 1}`}
-                    stackId="zones"
-                    isAnimationActive={false}
-                    fill={color}
-                    stroke="none"
+            {build && (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="month"
+                    tickLine={false}
                   />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    width={50}
+                    tickFormatter={(v: number) => `${v}h`}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'var(--grid-line)' }}
+                    contentStyle={{
+                      background: 'var(--panel-bg-top)',
+                      border: '1px solid var(--panel-border)',
+                      borderRadius: '8px',
+                      fontSize: '12px',
+                      color: 'var(--text-primary)',
+                    }}
+                    labelStyle={{ fontWeight: 600, marginBottom: '4px', color: 'var(--text-primary)' }}
+                    formatter={(value, name) => {
+                      const zoneIndex = parseInt(String(name).replace('zone', '')) - 1;
+                      const zoneLabel = ZONE_LABELS[zoneIndex] || String(name);
+                      return [`${Number(value).toFixed(1)}h`, zoneLabel];
+                    }}
+                  />
+                  {zoneColors.map((color, i) => (
+                    <Bar
+                      key={i}
+                      dataKey={`zone${i + 1}`}
+                      stackId="zones"
+                      isAnimationActive={false}
+                      fill={color}
+                      stroke="none"
+                    />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
         <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5">

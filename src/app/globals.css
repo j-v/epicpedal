@@ -105,10 +105,10 @@ html[data-theme="dark"] {
   --phos-edge-soft: color-mix(in srgb, var(--phos-hue) 13%, transparent);
 
   /* Glows: stat values get a soft bloom; the logo gets a tight core
-     plus a wide halo (both consumed by the .logo rule below). */
+     plus a compact halo (both consumed by the .logo rule below). */
   --phos-glow: 0 0 16px color-mix(in srgb, var(--phos-hue) 24%, transparent);
-  --logo-glow-core: 0 0 5px color-mix(in srgb, var(--phos-hue) 85%, transparent);
-  --logo-glow-halo: 0 0 16px color-mix(in srgb, var(--phos-hue) 30%, transparent);
+  --logo-glow-core: 0 0 2px color-mix(in srgb, var(--phos-hue) 90%, transparent);
+  --logo-glow-halo: 0 0 3px color-mix(in srgb, var(--phos-hue) 34%, transparent);
 
   /* Semantic tokens, all downstream of the levers above. */
   --text-primary: var(--phos-ink);
@@ -264,8 +264,7 @@ html[data-theme="dark"] .mdi-window {
   background: var(--title-bg);
   color: var(--title-fg);
   font-family: var(--font-vt323), monospace;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   user-select: none;
@@ -401,9 +400,7 @@ html[data-theme="dark"] .seg {
   padding: 4px 12px;
   line-height: 1.1;
   font-family: var(--font-vt323), monospace;
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-size: 15px;
   letter-spacing: 0.13em;
   color: var(--text-secondary);
   background: transparent;
@@ -440,11 +437,10 @@ html[data-theme="dark"] .seg-btn {
   color: var(--accent);
 }
 
-/* The quarterly stamp filed under the flourish, in the same telegram-mono
-   voice as the topbar labels. */
-.edition-report {
+/* The OS tag under the edition flourish, in the DEC terminal face. */
+.edition-tag {
   font-family: var(--font-vt323), monospace;
-  font-size: 16px;
+  font-size: 12px;
   line-height: 1.2;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -459,6 +455,10 @@ html[data-theme="dark"] .seg-btn {
   gap: 8px;
   padding: 10px 12px;
   border-radius: 8px;
+  /* VT323 chrome reads thin under the body-wide antialiased smoothing
+     on regular-DPI macOS displays; opt the strip into the system's
+     heavier rasterization. */
+  -webkit-font-smoothing: auto;
 }
 .tool-btn {
   flex: none;
@@ -494,7 +494,7 @@ html[data-theme="dark"] .seg-btn {
   padding: 4px 10px;
   white-space: nowrap;
   font-family: var(--font-vt323), monospace;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.1;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -520,10 +520,8 @@ html[data-theme="dark"] .seg-btn {
 
 .chunk {
   font-family: var(--font-vt323), monospace;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.1;
-  font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--sb-ink);
   background: var(--chassis);
@@ -542,12 +540,17 @@ html[data-theme="dark"] .chunk:hover { box-shadow: inset 1px 1px 0 var(--hi), in
   background-size: 4px 4px;
   color: var(--text-primary);
 }
+/* The date-range picker's chips (and only them — Settings' .chunk buttons
+   sit outside .ctrl) */
+.ctrl .chunk {
+  font-size: 15px;
+  letter-spacing: normal;
+}
 
 .aqua-btn {
   font-family: var(--font-vt323), monospace;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.1;
-  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #fff;
@@ -580,9 +583,8 @@ html[data-theme="dark"] .seg-btn.active {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -6px 12px rgba(20, 40, 28, 0.18), 0 2px 6px rgba(0, 8, 4, 0.4);
 }
 
-/* Range indicator: flows inline right after the strip's buttons; when the
-   row is full it wraps onto its own line, justified left — never pinned
-   to the strip's right edge. */
+/* The custom range's From/To buttons inside the expandable custom-date
+   row — DOS date chips that open the calendars. */
 .date-chip {
   font-family: var(--font-ubuntu-mono), monospace;
   font-size: 12px;
@@ -686,7 +688,7 @@ html[data-theme="dark"] .classic-link:active { color: var(--phos-ink-hot); }
   padding-top: 14px;
   border-top: 1px solid var(--grid-line);
   font-family: var(--font-vt323), monospace;
-  font-size: 13px;
+  font-size: 15px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -769,9 +771,9 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-vt323), monospace;
-  font-size: 14px;
-  font-weight: 700;
+  font-family: var(--font-ibm-plex-mono), monospace;
+  font-size: 10px;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -784,7 +786,7 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
-/* Recharts chrome: grid lines and terminal-font axis labels, themed via CSS so
+/* Recharts chrome: grid lines and mono axis labels, themed via CSS so
    both modes stay coherent without JS color switching. Recharts sets these
    as SVG presentation attributes, which CSS overrides. Note: since recharts
    3.x, tick labels render inside zIndex layer groups OUTSIDE the
@@ -796,11 +798,55 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
 .epic-chart .recharts-cartesian-axis text,
 .epic-chart .recharts-cartesian-axis-tick-value {
   fill: var(--text-muted);
-  font-family: var(--font-vt323), monospace;
-  font-size: 13px;
-  font-weight: 700;
+  font-family: var(--font-ibm-plex-mono), monospace;
+  font-size: 10px;
+  font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+/* ---- Bare charts: while a plot is deferred or still building, a
+   quiet VT323 "loading" caption with the console cursor's blinking
+   block stands in until the chart's SVG lands, whereupon :has()
+   retires it with zero JS. Both pseudos are absolute overlays and must
+   never join the flow: a flow-participating placeholder collapses
+   recharts' percentage-measuring container to zero height and
+   deadlocks the chart at null. The cursor's offset is
+   computed, not guessed — VT323 is monospace, so the caption's width
+   is exactly 7 × (1ch + letter-spacing); the cursor sits half a
+   caption plus a gap right of center, self-tuning to the font's own
+   advance. ---- */
+.epic-chart {
+  position: relative;
+}
+.epic-chart:not(:has(svg))::before {
+  content: "loading";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-family: var(--font-vt323), monospace;
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+.epic-chart:not(:has(svg))::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  /* The ::after needs VT323's own metrics for the ch unit to match the
+     caption's advance. */
+  font-family: var(--font-vt323), monospace;
+  font-size: 15px;
+  left: calc(50% + 3.5ch + 13.3px);
+  transform: translateY(-50%);
+  width: 9px;
+  height: 15px;
+  background: var(--text-muted);
+  animation: sync-blink 1.1s steps(1) infinite;
 }
 
 .chart-sub {
@@ -840,7 +886,6 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
     white-space: normal;
     font-size: 20px;
   }
-  .title-side .edition-report { font-size: 12px; }
   /* No hover on touch, and a bubble under the top button would cover the
      button below it anyway. */
   .topbar-actions .tool-btn[data-tip]::after { display: none; }
@@ -1089,9 +1134,9 @@ html[data-theme="dark"] .rdp-outside .rdp-day_button {
 }
 
 .screen pre {
-  font-family: var(--font-ubuntu-mono), monospace;
-  font-size: 12px;
-  line-height: 1.8;
+  font-family: var(--font-vt323), monospace;
+  font-size: 16px;
+  line-height: 1.4;
   color: #c9e4ff;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -1106,7 +1151,7 @@ html[data-theme="dark"] .rdp-outside .rdp-day_button {
 .cursor {
   display: inline-block;
   width: 8px;
-  height: 13px;
+  height: 15px;
   background: #7fdcff;
   animation: sync-blink 1.1s steps(1) infinite;
   vertical-align: -2px;
@@ -1124,4 +1169,55 @@ html[data-theme="dark"] .c-cyan { color: var(--phos-ink-hot); }
 html[data-theme="dark"] .c-ok { color: var(--phos-accent); }
 html[data-theme="dark"] .c-dim { color: var(--phos-ink-dim); }
 html[data-theme="dark"] .c-yel { color: var(--phos-ink); }
+/* The card's High Risk hue (tsb-risk), so the console's form tail
+   matches the load card it mirrors. */
+html[data-theme="dark"] .c-err { color: #f0a08a; }
 html[data-theme="dark"] .cursor { background: var(--phos-ink-hot); }
+
+/* The sync trigger sits below the console, at the window's foot — its
+   bubble help must rise instead of drop, or the terminal's
+   overflow: hidden clips it against the bottom edge. The resting
+   transform mirrors the default's: a 2px settle away from the
+   button, easing to 0 on hover. */
+.terminal .tool-btn[data-tip]::after {
+  top: auto;
+  bottom: calc(100% + 7px);
+  transform: translate(-50%, -2px);
+}
+.terminal .tool-btn[data-tip]:hover::after,
+.terminal .tool-btn[data-tip]:focus-visible::after {
+  transform: translate(-50%, 0);
+}
+
+/* ============================================================
+   Bike.exe — the fake build console above ANALYSIS.DAT.
+   Its screen runs a step larger than Sync.log's (the embedded
+   training stats are the report's own numbers, not fine print) and
+   is exactly as tall as the transcript plus its padding — no
+   260px floor. Rows hold their height while their timer is
+   pending (visibility, not display), so the screen never jumps as
+   the script prints. The printing itself is chained pacing in
+   ReportConsole.tsx: each line's beat is armed after the previous
+   line's frame ran, so a long task pauses the sequence instead of
+   dumping the rest at once — deliberately no wall-clock schedule
+   (post-mount storms fast-forward it) and no CSS animation-delay
+   stagger (mobile WebKit cancels those mid-run). Reduced motion
+   stays gated where the motion is — the ambient layers at the top
+   of this file; the staged text print runs regardless, text
+   appearing in sequence not being what the query is for. Printing
+   the page is already covered: .terminal is dropped in @media print
+   above. The .qr-line row reveal is shared furniture — Sync.log's
+   diagnostics print with the same treatment.
+   ============================================================ */
+
+/* Compound selectors (.screen.qr-screen, not bare .qr-screen): these
+   must beat .screen's own rules by class count, never by source
+   order, so a reordered or half-stale sheet can't resurrect the 12px
+   default on a tie. */
+.screen.qr-screen { min-height: 0; }
+.screen.qr-screen pre { font-size: 18px; }
+.screen.qr-screen .cursor { width: 9px; height: 18px; vertical-align: -3px; }
+
+.qr-line { visibility: hidden; }
+.qr-line.on { visibility: visible; }
+

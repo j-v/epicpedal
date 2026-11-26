@@ -27,15 +27,17 @@ const FORM_CLASSES: [number, string][] = [
 ];
 const FORM_CLASS_DEFAULT = 'tsb-risk';
 
-export function TrainingLoadCard({ ctl, atl, tsb }: TrainingLoadCardProps) {
-  const labelFor = (tsb: number | null) => {
-    if (tsb === null) return '—';
-    for (const [threshold, label] of FORM_LABELS) {
-      if (tsb > threshold) return label;
-    }
-    return FORM_LABEL_DEFAULT;
-  };
+/** The form band's label for a TSB value — "> 20 Transition" down to
+ *  High Risk, '—' when unknown. */
+export function formLabel(tsb: number | null): string {
+  if (tsb === null) return '—';
+  for (const [threshold, label] of FORM_LABELS) {
+    if (tsb > threshold) return label;
+  }
+  return FORM_LABEL_DEFAULT;
+}
 
+export function TrainingLoadCard({ ctl, atl, tsb }: TrainingLoadCardProps) {
   const classFor = (tsb: number | null) => {
     if (tsb === null) return 'tsb-grey';
     for (const [threshold, className] of FORM_CLASSES) {
@@ -68,7 +70,7 @@ export function TrainingLoadCard({ ctl, atl, tsb }: TrainingLoadCardProps) {
           </div>
         </div>
         <div className="min-w-0">
-          <div className="m-label">Form ({labelFor(tsb)})</div>
+          <div className="m-label">Form ({formLabel(tsb)})</div>
           <div className="plot m-field">
             <span className={`m-value ${classFor(tsb)}`}>{tsb != null ? tsb.toLocaleString() : '—'}</span>
           </div>

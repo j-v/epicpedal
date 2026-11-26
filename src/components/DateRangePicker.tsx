@@ -35,26 +35,12 @@ const isChipActive = (chip: ChipAction, preset: DatePreset) =>
   (chip === 'rollingMenu' && isRollingPreset(preset)) ||
   (chip === 'customPicker' && preset === 'custom');
 
-// "MAY 1 – MAY 30, 2026" — the selected range as a DOS date chip.
-function formatRangeChip(startDate: string, endDate: string): string {
-  const start = new Date(startDate + 'T00:00:00');
-  const end = new Date(endDate + 'T00:00:00');
-  const sameYear = start.getFullYear() === end.getFullYear();
-  const startLabel = start.toLocaleDateString('en-US', sameYear
-    ? { month: 'short', day: 'numeric' }
-    : { month: 'short', day: 'numeric', year: 'numeric' });
-  const endLabel = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  return `${startLabel} – ${endLabel}`.toUpperCase();
-}
-
 /**
- * The date-range picker: preset chips plus the range indicator in one
- * 3.1 chassis, with the rolling-window submenu and custom date inputs as
- * expandable chassis rows below. Bound to the DateRangeContext, so it
- * renders wherever the range it controls is displayed — inside the
- * Period Analytics window, above the Aggregates it feeds.
+ * The date-range picker: preset chips in one 3.1 chassis, with the
+ * rolling-window submenu and custom date inputs as
+ * expandable chassis rows below. Bound to the DateRangeContext.
  */
-export function DateRangePicker({ className }: { className?: string }) {
+export function DateRangePicker() {
   const { dateRange, setPreset, setCustomRange } = useDateRange();
   const [showCustomInputs, setShowCustomInputs] = useState(false);
   const [showRollingOptions, setShowRollingOptions] = useState(false);
@@ -135,7 +121,7 @@ export function DateRangePicker({ className }: { className?: string }) {
   );
 
   return (
-    <div className={['space-y-3', className].filter(Boolean).join(' ')}>
+    <div className="space-y-3">
       <div className="ctrl bevel-out">
         {presets.map((preset) => (
           <button
@@ -146,9 +132,6 @@ export function DateRangePicker({ className }: { className?: string }) {
             {preset.label}
           </button>
         ))}
-        <span className="date-chip">
-          {formatRangeChip(dateRange.startDate, dateRange.endDate)}
-        </span>
       </div>
 
       {showRollingOptions && (

@@ -2,9 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-// A quiet phosphor "rain" for the dark (Phosphor) theme. It leans on the
-// terminal aesthetic already in place — VT323 glyphs + CRT scanlines — rather
-// than being a loud screensaver: slow, sparse, and low-contrast.
+// A quiet phosphor "rain" for the dark (Phosphor) theme.
 const GLYPHS = '0123456789';
 const FONT_SIZE = 22;
 const LINE_HEIGHT = 28;
@@ -27,13 +25,14 @@ const rainRgbFromLever = (raw: string): string => {
     ? [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)).join(', ')
     : CALM_RAIN_RGB;
 };
-// The glyphs crawl at a few rows per second — 60fps buys nothing visible
-// and burns ~1000 fillText calls per frame on the main thread.
+// The glyphs crawl at a few rows per second — 60fps buys nothing
+// visible. 
 const FRAME_INTERVAL = 1000 / 30;
 
 interface Column {
   x: number; // horizontal position of the column
   head: number; // row of the leading glyph (can start above the viewport)
+  drawnHead: number; // the head row at the last paint — the diffing key
   speed: number; // rows per second
   length: number; // trail length in rows
   glyphs: string[]; // stable glyphs, so the field shimmers instead of strobing
@@ -68,6 +67,8 @@ export default function MatrixRain() {
         .getPropertyValue('--font-vt323')
         .trim() || 'monospace';
 
+    // The full repaint — resize and first paint only; frames paint
+    // incrementally below.
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
       for (const col of columns) {
@@ -97,13 +98,17 @@ export default function MatrixRain() {
 
       rows = Math.ceil(height / LINE_HEIGHT) + 1;
       const count = Math.ceil(width / COLUMN_WIDTH);
-      columns = Array.from({ length: count }, (_, i) => ({
-        x: i * COLUMN_WIDTH + 3,
-        head: -Math.random() * rows * 1.5,
-        speed: 2 + Math.random() * 3,
-        length: 5 + Math.floor(Math.random() * 6),
-        glyphs: Array.from({ length: rows + 64 }, randomGlyph),
-      }));
+      columns = Array.from({ length: count }, (_, i) => {
+        const head = -Math.random() * rows * 1.5;
+        return {
+          x: i * COLUMN_WIDTH + 3,
+          head,
+          drawnHead: Math.floor(head),
+          speed: 2 + Math.random() * 3,
+          length: 5 + Math.floor(Math.random() * 6),
+          glyphs: Array.from({ length: rows + 64 }, randomGlyph),
+        };
+      });
       draw(); // repaint immediately so a resize never leaves a blank frame
     };
 
@@ -121,13 +126,37 @@ export default function MatrixRain() {
           col.speed = 2 + Math.random() * 3;
           col.length = 5 + Math.floor(Math.random() * 6);
         }
-        // Rare glyph swaps give a faint flicker at the leading edge.
+        // Rare glyph swaps give a faint flicker at the leading edge —
+        // always on the head row.
+        let swappedRow = -1;
         if (Math.random() < 0.08) {
-          col.glyphs[wrap(Math.floor(col.head), col.glyphs.length)] = randomGlyph();
+          swappedRow = wrap(Math.floor(col.head), col.glyphs.length);
+          col.glyphs[swappedRow] = randomGlyph();
+        }
+        const head = Math.floor(col.head);
+        if (head !== col.drawnHead) {
+          // A crossing shifts the whole trail's fade by one row, so the
+          // repaint band is the union of the old and new trails — a
+          // length+2-row sliver, not the full column.
+          const top = (Math.min(head, col.drawnHead) - col.length - 1) * LINE_HEIGHT;
+          const bottom = (Math.max(head, col.drawnHead) + 1) * LINE_HEIGHT;
+          ctx.clearRect(col.x - 5, top, COLUMN_WIDTH - 10, bottom - top);
+          for (let i = 0; i < col.length; i++) {
+            const row = head - i;
+            if (row < 0 || row > rows) continue;
+            const fade = 1 - i / col.length;
+            const alpha = i === 0 ? HEAD_ALPHA : BASE_ALPHA * fade * fade;
+            ctx.fillStyle = `rgba(${rainRgb}, ${alpha.toFixed(3)})`;
+            ctx.fillText(col.glyphs[wrap(row, col.glyphs.length)], col.x, row * LINE_HEIGHT);
+          }
+          col.drawnHead = head;
+        } else if (swappedRow >= 0) {
+          // Nothing crossed — repaint just the swapped cell.
+          ctx.clearRect(col.x - 5, swappedRow * LINE_HEIGHT, COLUMN_WIDTH - 10, LINE_HEIGHT);
+          ctx.fillStyle = `rgba(${rainRgb}, ${HEAD_ALPHA.toFixed(3)})`;
+          ctx.fillText(col.glyphs[wrap(swappedRow, col.glyphs.length)], col.x, swappedRow * LINE_HEIGHT);
         }
       }
-
-      draw();
     };
 
     const sync = () => {

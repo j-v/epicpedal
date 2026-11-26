@@ -1,16 +1,17 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useDeferredValue } from 'react';
 import Image from 'next/image';
 import { ControlStrip } from '@/components/ControlStrip';
 import { DateRangePicker } from '@/components/DateRangePicker';
 import { DashboardCard } from '@/components/DashboardCard';
 import { DocumentGroup } from '@/components/DocumentGroup';
-import { TrainingLoadCard } from '@/components/TrainingLoadCard';
+import { TrainingLoadCard, formLabel } from '@/components/TrainingLoadCard';
 import { ZoneChart } from '@/components/ZoneChart';
 import { LatestRideCard, type LatestActivity } from '@/components/LatestRideCard';
 import { TrendsSection } from '@/components/TrendsSection';
 import { SyncLog, type SyncSection } from '@/components/SyncLog';
+import { ReportConsole, type ReportLine } from '@/components/ReportConsole';
 import type { SyncReport } from '@/lib/sync-types';
 import { useSettings } from '@/components/SettingsContext';
 import { useDateRange, getTrendsRange, type DateRange } from '@/components/DateRangeContext';
@@ -93,13 +94,34 @@ function athleteUrl(rideFilter: RideFilter, refresh = false): string {
   return `/api/athlete?${params.toString()}`;
 }
 
-// Masthead stamp under the edition flourish. Calendar quarters — Q1 is
-// Jan–Mar, Q4 is Oct–Dec — and the fiscal year is the calendar year, so
-// November 2026 reads "Q4 FY2026 Report".
+// The quarterly title, e.g. "Q4 FY2026 Report". Calendar quarters — Q1
+// is Jan–Mar, Q4 is Oct–Dec — and the fiscal year is the calendar
+// year, so November 2026 reads "Q4 FY2026 Report". The top
+// console prints it as the run's product line.
 function quarterStamp(now: Date): string {
   const quarter = Math.floor(now.getMonth() / 3) + 1;
   return `Q${quarter} FY${now.getFullYear()} Report`;
 }
+
+// The console command's /range argument — the selected range as full
+// dotted dates, "2026.01.01-2026.11.25". Both years keep their four
+// digits; on a phone the command line wraps rather than the dates
+// squeezing for width.
+function consoleDateArg(startDate: string, endDate: string): string {
+  const dotted = (iso: string) => iso.replaceAll('-', '.');
+  return `${dotted(startDate)}-${dotted(endDate)}`;
+}
+
+// The form band's terminal color, keyed by the label formLabel()
+// returns: fresh teal, transition amber, grey dim, optimal green, high
+// risk red — the load card's hues, CGA-ized for the console screen.
+const FORM_TONE: Record<string, ReportLine['tone']> = {
+  Transition: 'yellow',
+  Fresh: 'cyan',
+  'Grey Zone': 'dim',
+  Optimal: 'ok',
+  'High Risk': 'err',
+};
 
 // One fetch, two outcomes: the endpoint's payload plus the SyncSection the
 // terminal shows — the server's diagnostics report with client-measured
@@ -144,6 +166,17 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [athleteSync, setAthleteSync] = useState<SyncSection | null>(null);
   const [rangeSync, setRangeSync] = useState<SyncSection | null>(null);
+  // The console owns the floor first: this flips once its opening
+  // print completes, releasing the charts below — on slow machines a
+  // chart build landing mid-print steals the main thread and stutters
+  // the console's cadence, so the prologue gets priority.
+  const [consolePrinted, setConsolePrinted] = useState(false);
+
+  // The charts' copy of the range data, one urgency step behind: a
+  // refresh or range change reprints the console while the landed data
+  // would re-render six mounted recharts trees mid-cadence. Deferring
+  // the trend months lets the console print first
+  const deferredData = useDeferredValue(data);
 
   // Athlete data: fetched on mount and when the ride filter changes; never
   // on date range changes (range-independent by design).
@@ -289,6 +322,8 @@ export default function Dashboard() {
 
   const stats = data.stats;
   const latest = athlete?.latestActivity;
+  // The run's product line — the console's "Writing ..." step prints it.
+  const reportTitle = quarterStamp(new Date());
 
   // Terminal content: the range punchline and the fitness readout.
   const punchline = `${stats.activityCount} rides · ${convertDistance(stats.distance, unitSystem).toFixed(1)} ${distanceUnit(unitSystem)} · ${Math.round(stats.load).toLocaleString()} tss`;
@@ -300,6 +335,22 @@ export default function Dashboard() {
   const rangeArg = dateRange.preset === 'custom'
     ? `${dateRange.startDate}..${dateRange.endDate}`
     : dateRange.preset;
+
+  const tsb = wellness?.tsb ?? null;
+  const consoleStats: ReportLine[] = [
+    { label: 'Reading ride log', value: `${stats.activityCount} activities`, tone: 'yellow' },
+    {
+      label: 'Fitness/fatigue',
+      value: `ctl ${fmtWellness(wellness?.ctl ?? null)} · atl ${fmtWellness(wellness?.atl ?? null)}`,
+      tone: wellness ? 'yellow' : 'dim',
+    },
+    {
+      label: 'Form',
+      value: tsb == null ? '—' : `${tsb > 0 ? '+' : ''}${tsb}:`,
+      tone: tsb == null ? 'dim' : 'yellow',
+      tail: tsb == null ? undefined : { text: formLabel(tsb), tone: FORM_TONE[formLabel(tsb)] },
+    },
+  ];
 
   return (
     <div className="min-h-screen overflow-x-hidden">
@@ -354,28 +405,17 @@ export default function Dashboard() {
             </h1>
             <div className="title-side">
               <p className="edition-script">Millennial Edition</p>
-              <p className="edition-report">{quarterStamp(new Date())}</p>
+              <p className="edition-tag">EpicPedal OS</p>
             </div>
             <TopbarActions />
           </div>
           <p className="mt-1.5 mr-5 text-right font-mono text-[12px] font-bold tracking-[0.2em] uppercase text-ink-2 whitespace-nowrap">
-            EPICPEDAL SERVICE PACK {APP_VERSION}
+            SERVICE PACK {APP_VERSION}
           </p>
           <div className="dither" />
 
           {/* Control strip: the page-level tools under the title banner */}
-          <ControlStrip>
-            <button
-              onClick={handleRefresh}
-              disabled={loading || refreshing}
-              className="tool-btn"
-              aria-label="Refresh"
-              data-tip="Refresh"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            </button>
+          <ControlStrip className="mb-3">
             <SettingsDialogHost />
             <button
               onClick={() => window.print()}
@@ -400,11 +440,28 @@ export default function Dashboard() {
               ))}
             </div>
           </ControlStrip>
+
+          {/* Date range strip: the range presets ride under the tools,
+              above the report windows they feed */}
+          <DateRangePicker />
         </header>
 
+        {/* The prologue: the report command "runs", and the windows below
+            are its output — the fake console that frames the quarterly report. */}
+        <ReportConsole
+          reportTitle={reportTitle}
+          dateArg={consoleDateArg(dateRange.startDate, dateRange.endDate)}
+          busy={loading || refreshing}
+          rideCount={stats.activityCount}
+          rideFilter={rideFilter}
+          durationMs={rangeSync?.durationMs ?? null}
+          stats={consoleStats}
+          onPrinted={() => setConsolePrinted(true)}
+          className="mb-8"
+        />
+
         {/* Range-bound data under one MDI parent */}
-        <DocumentGroup title="Period Analytics" className="mb-8">
-          <DateRangePicker className="mb-4" />
+        <DocumentGroup title="ANALYSIS.DAT" className="mb-8">
           <section className="mb-8">
           <div className="section-head">
             <h2>Aggregates — {data.periodLabel}</h2>
@@ -471,14 +528,15 @@ export default function Dashboard() {
           </section>
 
           <TrendsSection
-            months={data.months}
+            months={deferredData?.months ?? []}
             preset={dateRange.preset}
             startDate={dateRange.startDate}
             endDate={dateRange.endDate}
+            gateOpen={consolePrinted}
           />
         </DocumentGroup>
 
-        <DocumentGroup title="Field Report">
+        <DocumentGroup title="STATUS.DAT">
           <div className={`grid grid-cols-1 gap-6 ${latest ? 'lg:grid-cols-2' : ''}`}>
             {latest && <LatestRideCard latest={latest} />}
 
@@ -496,6 +554,8 @@ export default function Dashboard() {
           rangeArg={rangeArg}
           rideFilter={rideFilter}
           busy={loading || refreshing}
+          onRefresh={handleRefresh}
+          refreshing={refreshing}
           punchline={punchline}
           fitnessLine={fitnessLine}
           className="mt-8"

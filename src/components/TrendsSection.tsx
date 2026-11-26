@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { TrendChart } from '@/components/TrendChart';
 import { CombinedZoneTrendChart } from '@/components/CombinedZoneTrendChart';
 import { useSettings } from '@/components/SettingsContext';
@@ -8,21 +9,16 @@ import { usePrefersDark } from '@/helpers/usePrefersDark';
 import { convertDistance, convertElevation, distanceUnit, elevationUnit } from '@/helpers/units';
 import { getTrendsRange, type DatePreset } from '@/components/DateRangeContext';
 
-interface MonthlyStats {
-  month: string;
-  distance: number;
-  elevation: number;
-  load: number;
-  movingTime: number;
-  activityCount: number;
-  combinedZoneTime: number[];
-}
+import type { MonthEntry } from '@/app/page';
 
 interface TrendsSectionProps {
-  months: MonthlyStats[];
+  months: MonthEntry[];
   preset: DatePreset;
   startDate: string;
   endDate: string;
+  /** The page's chart gate: chart mounts wait for this — the console print
+   *  owns the main thread first, the charts build after it. */
+  gateOpen: boolean;
 }
 
 // Trend line strokes: era hues by day, phosphor-night hues by night.
@@ -51,7 +47,7 @@ function formatHours(seconds: number): number {
   return Math.round(seconds / 3600 * 10) / 10;
 }
 
-// "Nov 2025 – Nov 2026" — month-level label for a trends window. The
+// "Nov 2025 – Nov 2026" — month-level label. The
 // charts bucket by month, so day precision would overstate it. A window
 // inside one month collapses to its single label.
 function formatMonthRange(startDate: string, endDate: string): string {
@@ -70,7 +66,14 @@ function getTrendsSubtitle(preset: DatePreset, startDate: string, endDate: strin
   return 'Past 12 months';
 }
 
-export function TrendsSection({ months, preset, startDate, endDate }: TrendsSectionProps) {
+interface TrendChartSpec {
+  data: { month: string; value: number }[];
+  color: string;
+  label: string;
+  unit: string;
+}
+
+export function TrendsSection({ months, preset, startDate, endDate, gateOpen }: TrendsSectionProps) {
   const { unitSystem } = useSettings();
   const isDark = usePrefersDark();
   const trendColors = isDark ? TREND_COLORS.dark : TREND_COLORS.light;
@@ -100,6 +103,45 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
     })),
   }), [months, unitSystem]);
 
+  // The five trend charts in mount order, after the zone chart. 
+  const trendCharts: TrendChartSpec[] = [
+    { data: distanceData, color: trendColors.distance, label: 'Distance', unit: distanceUnit(unitSystem) },
+    { data: timeData, color: trendColors.time, label: 'Riding Time', unit: 'hrs' },
+    { data: loadData, color: trendColors.load, label: 'Training Load', unit: 'TSS' },
+    { data: elevationData, color: trendColors.elevation, label: 'Elevation', unit: elevationUnit(unitSystem) },
+    { data: ridesData, color: trendColors.rides, label: 'Rides', unit: 'rides' },
+  ];
+
+  // The gate: the console's opening print owns the main thread first —
+  // a chart mount landing mid-print steals it and stutters the print's
+  // cadence, badly on slow boxes — so nothing mounts until the gate
+  // opens. Then the charts mount one per beat in list order, so no
+  // commit block is ever larger than a single chart; the count derives
+  // from the list, so the beats keep up with edits to it.
+  const total = 1 + trendCharts.length; // the zone chart leads
+  const [released, setReleased] = useState(0);
+  useEffect(() => {
+    if (!gateOpen) return;
+    let n = 0;
+    let timer = 0;
+    const step = () => {
+      n += 1;
+      setReleased(Math.min(n, total));
+      if (n < total) timer = window.setTimeout(step, 50);
+    };
+    step();
+    return () => window.clearTimeout(timer);
+  }, [gateOpen, total]);
+
+  // Paper can't scroll: build every remaining chart before the print
+  // snapshot. recharts measures synchronously in its mount effect, so
+  // the flushed mount produces built charts inside the snapshot.
+  useEffect(() => {
+    const handleBeforePrint = () => flushSync(() => setReleased(total));
+    window.addEventListener('beforeprint', handleBeforePrint);
+    return () => window.removeEventListener('beforeprint', handleBeforePrint);
+  }, [total]);
+
   const subtitle = getTrendsSubtitle(preset, startDate, endDate);
 
   // The section title carries the actual trends window (trailing 12
@@ -113,50 +155,27 @@ export function TrendsSection({ months, preset, startDate, endDate }: TrendsSect
       <div className="section-head">
         <h2>Monthly Trends — {titleRange}</h2>
       </div>
+      {/* Chart 1: the stacked bars, the heaviest tree — released first. */}
       <div className="mb-6">
-        <CombinedZoneTrendChart data={months} />
+        <CombinedZoneTrendChart
+          data={months}
+          build={released >= 1}
+        />
       </div>
+      {/* Charts 2..n: trend chart i mounts when released reaches i + 2. */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <TrendChart
-          data={distanceData}
-          dataKey="value"
-          color={trendColors.distance}
-          label="Distance"
-          unit={distanceUnit(unitSystem)}
-          subtitle={subtitle}
-        />
-        <TrendChart
-          data={timeData}
-          dataKey="value"
-          color={trendColors.time}
-          label="Riding Time"
-          unit="hrs"
-          subtitle={subtitle}
-        />
-        <TrendChart
-          data={loadData}
-          dataKey="value"
-          color={trendColors.load}
-          label="Training Load"
-          unit="TSS"
-          subtitle={subtitle}
-        />
-        <TrendChart
-          data={elevationData}
-          dataKey="value"
-          color={trendColors.elevation}
-          label="Elevation"
-          unit={elevationUnit(unitSystem)}
-          subtitle={subtitle}
-        />
-        <TrendChart
-          data={ridesData}
-          dataKey="value"
-          color={trendColors.rides}
-          label="Rides"
-          unit="rides"
-          subtitle={subtitle}
-        />
+        {trendCharts.map((chart, i) => (
+          <TrendChart
+            key={chart.label}
+            data={chart.data}
+            dataKey="value"
+            color={chart.color}
+            label={chart.label}
+            unit={chart.unit}
+            subtitle={subtitle}
+            build={released >= i + 2}
+          />
+        ))}
       </div>
     </section>
   );

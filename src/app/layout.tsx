@@ -1,15 +1,10 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Ubuntu, Ubuntu_Mono, VT323, Instrument_Serif, Dancing_Script } from "next/font/google";
+import { Ubuntu, Ubuntu_Mono, VT323, Instrument_Serif, Dancing_Script, IBM_Plex_Mono } from "next/font/google";
 import { Providers } from "./providers";
 import { SETTINGS_STORAGE_KEY } from "@/lib/settings-storage";
 import "./globals.css";
 
-// Ubuntu is the UI font everywhere; VT323 (the DEC VT320 terminal face)
-// is reserved for heritage chrome (mini title bars, chunky buttons,
-// legends, chart axis labels) — never for body copy or stat values.
-// Terminal fonts keep digits and letters distinct at small sizes, so
-// Z1/Z2/Z8-style labels stay legible.
 const ubuntu = Ubuntu({
   weight: ["400", "500", "700"],
   subsets: ["latin"],
@@ -27,6 +22,15 @@ const vt323 = VT323({
   weight: "400",
   subsets: ["latin"],
   variable: "--font-vt323",
+});
+
+// IBM Plex Mono: the mono for small chart chrome (legends, axis labels)
+// — properly hinted, so it stays crisp at 10px where VT323's unhinted
+// pixel face fuzzes on regular-DPI displays.
+const ibmPlexMono = IBM_Plex_Mono({
+  weight: ["400", "500"],
+  subsets: ["latin"],
+  variable: "--font-ibm-plex-mono",
 });
 
 // Instrument Serif: the display face for the stacked header title.
@@ -65,7 +69,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${ubuntu.variable} ${ubuntuMono.variable} ${vt323.variable} ${instrumentSerif.variable} ${dancingScript.variable} h-full antialiased`}
+      className={`${ubuntu.variable} ${ubuntuMono.variable} ${vt323.variable} ${instrumentSerif.variable} ${dancingScript.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <Script
