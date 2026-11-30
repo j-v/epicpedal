@@ -1,0 +1,18 @@
+# VCS and tooling — never needed in an image
+.git
+.opencode
+.vercel
+
+# Dependencies and build output are produced in the image
+node_modules
+.next
+
+# Secrets: no .env file (including local variants) enters any layer
+.env*
+
+# Local cruft
+tsconfig.tsbuildinfo
+next-env.d.ts
+.DS_Store
+Thumbs.db
+*.log

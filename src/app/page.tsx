@@ -42,6 +42,7 @@ interface PeriodStats {
   load: number;
   movingTime: number;
   activityCount: number;
+  garminCount: number;
   zoneTime: number[];
   hrZoneTime: number[];
   combinedZoneTime: number[];
@@ -530,6 +531,13 @@ export default function Dashboard() {
               hrZoneTime={stats.hrZoneTime}
               combinedZoneTime={stats.combinedZoneTime}
             />
+            
+            {stats.garminCount > 0 && (
+              <p className="font-mono text-[11px] text-ink-2 mt-4">
+                DATA SOURCE · {stats.garminCount} of {stats.activityCount} rides
+                recorded on Garmin devices. Includes data from Garmin.
+              </p>
+            )}
           </section>
 
           <TrendsSection
@@ -565,6 +573,15 @@ export default function Dashboard() {
           fitnessLine={fitnessLine}
           className="mt-8"
         />
+
+        {/* Blanket attribution: covers every Garmin-sourced series on the
+            page (latest ride, trends, wellness) even when the range's ride
+            provenance count is zero. Prints with the report. */}
+        <p className="font-mono text-[11px] text-ink-2 mt-4 text-center">
+          charts may include data from Garmin devices · epicpedal is an
+          independent open-source project, not affiliated with Garmin or
+          intervals.icu
+        </p>
         </div>
     </div>
   );

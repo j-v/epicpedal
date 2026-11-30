@@ -9,6 +9,9 @@ try {
 }
 
 const nextConfig: NextConfig = {
+  // Emits .next/standalone/server.js for the Docker image. Vercel ignores
+  // standalone output, so this is additive to the existing deploy path.
+  output: 'standalone',
   env: {
     // Inlined at build time; `src/lib/version.ts` is the only consumer.
     NEXT_PUBLIC_APP_VERSION: pkg.version,

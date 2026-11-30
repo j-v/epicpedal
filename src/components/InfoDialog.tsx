@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { Panel } from './Panel';
 import { APP_VERSION } from '@/lib/version';
-import { INTERVALS_URL, ISSUES_URL, REPO_URL } from '@/lib/links';
+import { INTERVALS_URL, REPO_URL, SELF_HOSTING_URL, LICENSE_URL, ISSUES_URL } from '@/lib/links';
 
 interface InfoDialogProps {
   isOpen: boolean;
@@ -13,7 +13,7 @@ interface InfoDialogProps {
 
 /**
  * The About box: what this dashboard is, where the data comes from, and
- * how to ask for your own copy. Same window furniture as Settings.
+ * how to run your own copy. Same window furniture as Settings.
  */
 export function InfoDialog({ isOpen, onClose }: InfoDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -68,15 +68,36 @@ export function InfoDialog({ isOpen, onClose }: InfoDialogProps) {
               .
             </p>
             <p>
-              If you are interested in accessing your own stats on this
-              dashboard, please create an{' '}
+              Want your own? File a{' '}
               <a
                 className="classic-link"
                 href={ISSUES_URL}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                issue on GitHub
+              GitHub issue
+              </a> {' '}
+               or {' '}
+              <a
+                className="classic-link"
+                href={SELF_HOSTING_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                run your own copy
+              </a>{' '}
+              with your intervals.icu API key — the README has a one-command
+              Docker setup.
+            </p>
+            <p>
+              Free and{' '}
+              <a
+                className="classic-link"
+                href={LICENSE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                AGPL-3.0 licensed
               </a>
               .
             </p>

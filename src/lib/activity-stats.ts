@@ -9,6 +9,7 @@ export interface ActivityStats {
   movingTime: number;          // seconds
   calories: number;
   activityCount: number;
+  garminCount: number;         // activities recorded on Garmin devices
   zoneTime: number[];          // 7 power zones (Z1–Z7), seconds
   hrZoneTime: number[];        // 7 HR zones (Z1–Z7), seconds
   combinedZoneTime: number[];  // 7 zones: power zones when available, HR zones otherwise
@@ -39,6 +40,13 @@ export function isIndoorRide(activity: Activity): boolean {
 
 export function isOutdoorRide(activity: Activity): boolean {
   return OUTDOOR_TYPES.includes(activity.type || '');
+}
+
+// Garmin attribution (intervals.icu API Terms §1.1): an activity counts as
+// Garmin-sourced when its device_name contains "garmin", ignoring case. A
+// missing/unknown device name reads as non-Garmin.
+export function isGarminActivity(activity: Activity): boolean {
+  return activity.device_name?.toLowerCase().includes('garmin') ?? false;
 }
 
 export type RideFilter = 'all' | 'indoor' | 'outdoor';
@@ -160,6 +168,7 @@ function computeStats(activities: Activity[]): ActivityStats {
     movingTime: Math.round(totalMovingTime),
     calories: Math.round(totalCalories),
     activityCount: activities.length,
+    garminCount: activities.filter(isGarminActivity).length,
     zoneTime: accumulateZones(activities, calculatePowerZoneTime, 7),
     hrZoneTime: accumulateZones(activities, calculateHRZoneTime, 7),
     combinedZoneTime: accumulateZones(activities, calculateCombinedZoneTime, 7),
@@ -212,6 +221,7 @@ export function emptyStats(): ActivityStats {
     movingTime: 0,
     calories: 0,
     activityCount: 0,
+    garminCount: 0,
     zoneTime: Array(7).fill(0),
     hrZoneTime: Array(7).fill(0),
     combinedZoneTime: Array(7).fill(0),
@@ -232,6 +242,11 @@ export function addStats(a: ActivityStats, b: ActivityStats): ActivityStats {
     movingTime: a.movingTime + b.movingTime,
     calories: a.calories + b.calories,
     activityCount: a.activityCount + b.activityCount,
+    // Defensive: cached MonthlySummaries written before garminCount existed
+    // lack this field. A plain sum would yield NaN and poison the UI; treat
+    // missing values as 0 so old entries self-heal on their 24h TTL (or
+    // immediately after the refresh button wipes the cache).
+    garminCount: (a.garminCount ?? 0) + (b.garminCount ?? 0),
     zoneTime: a.zoneTime.map((v, i) => v + b.zoneTime[i]),
     hrZoneTime: a.hrZoneTime.map((v, i) => v + b.hrZoneTime[i]),
     combinedZoneTime: a.combinedZoneTime.map((v, i) => v + b.combinedZoneTime[i]),

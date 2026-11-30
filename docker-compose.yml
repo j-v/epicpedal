@@ -1,0 +1,14 @@
+services:
+  epicpedal:
+    build: .
+    image: epicpedal:local
+    restart: unless-stopped
+    ports:
+      - "3456:3456"
+    environment:
+      # Required: compose refuses to start without an API key in .env.
+      INTERVALS_API_KEY: ${INTERVALS_API_KEY:?set INTERVALS_API_KEY in .env}
+      INTERVALS_ATHLETE_ID: ${INTERVALS_ATHLETE_ID:-0}
+      # Optional: empty values select the in-memory cache fallback.
+      KV_REST_API_URL: ${KV_REST_API_URL:-}
+      KV_REST_API_TOKEN: ${KV_REST_API_TOKEN:-}

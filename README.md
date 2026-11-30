@@ -137,3 +137,29 @@ npx vercel link         # once per clone; writes .vercel/project.json
 npx vercel deploy --prod
 ```
 
+## Self-hosting
+
+Prefer your own machine? The Docker image needs only your intervals.icu API
+key — no Vercel account, no Redis:
+
+```bash
+cp .env.example .env    # paste your INTERVALS_API_KEY
+docker compose up --build
+```
+
+The dashboard is at `http://localhost:3456`. Compose passes the env contract
+(`INTERVALS_API_KEY`, optional `INTERVALS_ATHLETE_ID`, and optional
+`KV_REST_API_URL` / `KV_REST_API_TOKEN`) into the container and restarts it
+unless you stop it.
+
+Without the `KV_*` values the app uses its per-process in-memory cache. That
+is fine for personal use — Redis only starts to matter for serverless deploys,
+where every invocation is a fresh process.
+
+## License
+
+EpicPedal is open source under the
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Do what you
+like with it — including running your own copy — as long as you keep the same
+license, including for a hosted version.
+
