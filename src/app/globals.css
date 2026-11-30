@@ -1037,8 +1037,7 @@ html[data-theme="dark"] .trend-row:focus-visible {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* Both edition lines wrap on phones: "Millennial" / "Edition" and
-     "Cycling Reporting" / "Hub" instead of an ellipsis. */
+  /* Both edition lines wrap on phones */
   .title-side .edition-script {
     white-space: normal;
     font-size: 20px;
@@ -1047,7 +1046,7 @@ html[data-theme="dark"] .trend-row:focus-visible {
     white-space: normal;
     overflow: visible;
     text-overflow: clip;
-    /* Tight enough for "Reporting Hub" to stay on one line in the narrow
+    /* Tight enough for "edition tag" to stay on one line in the narrow
        phone column. */
     font-size: 10px;
     letter-spacing: 0.06em;

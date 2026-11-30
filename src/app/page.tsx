@@ -410,7 +410,7 @@ export default function Dashboard() {
             </h1>
             <div className="title-side">
               <p className="edition-script">Millennial Edition</p>
-              <p className="edition-tag">Cyclist <span className="whitespace-nowrap">Reporting Hub</span></p>
+              <p className="edition-tag">Cyclist Reporting Platform</p>
             </div>
             <TopbarActions />
           </div>
