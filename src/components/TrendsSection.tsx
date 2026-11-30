@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { TrendChart } from '@/components/TrendChart';
+import { CombinedTrendChart, type TrendSeries } from '@/components/CombinedTrendChart';
 import { CombinedZoneTrendChart } from '@/components/CombinedZoneTrendChart';
 import { useSettings } from '@/components/SettingsContext';
 import { usePrefersDark } from '@/helpers/usePrefersDark';
@@ -66,11 +66,14 @@ function getTrendsSubtitle(preset: DatePreset, startDate: string, endDate: strin
   return 'Past 12 months';
 }
 
-interface TrendChartSpec {
-  data: { month: string; value: number }[];
-  color: string;
-  label: string;
-  unit: string;
+interface CombinedPoint {
+  [key: string]: string | number;
+  month: string;
+  distance: number;
+  time: number;
+  load: number;
+  elevation: number;
+  rides: number;
 }
 
 export function TrendsSection({ months, preset, startDate, endDate, gateOpen }: TrendsSectionProps) {
@@ -78,47 +81,33 @@ export function TrendsSection({ months, preset, startDate, endDate, gateOpen }: 
   const isDark = usePrefersDark();
   const trendColors = isDark ? TREND_COLORS.dark : TREND_COLORS.light;
 
-  // Stable identities: a theme switch only changes isDark, so the chart data
-  // (and the recharts work keyed on it) should not be rebuilt.
-  const { distanceData, timeData, loadData, elevationData, ridesData } = useMemo(() => ({
-    distanceData: months.map(m => ({
-      month: m.month,
-      value: Math.round(convertDistance(m.distance, unitSystem) * 10) / 10,
-    })),
-    timeData: months.map(m => ({
-      month: m.month,
-      value: formatHours(m.movingTime),
-    })),
-    loadData: months.map(m => ({
-      month: m.month,
-      value: m.load,
-    })),
-    elevationData: months.map(m => ({
-      month: m.month,
-      value: Math.round(convertElevation(m.elevation, unitSystem)),
-    })),
-    ridesData: months.map(m => ({
-      month: m.month,
-      value: m.activityCount,
-    })),
-  }), [months, unitSystem]);
+  // One row per month holds every series in its own native unit. The chart
+  // rebases each to an index internally; native values stay in the readout.
+  // Stable identities: a theme switch only swaps the `colors` prop, so the
+  // data and series arrays — and the chart's index memo keyed on them —
+  // survive it unchanged.
+  const combinedData = useMemo<CombinedPoint[]>(() => months.map(m => ({
+    month: m.month,
+    distance: Math.round(convertDistance(m.distance, unitSystem) * 10) / 10,
+    time: formatHours(m.movingTime),
+    load: m.load,
+    elevation: Math.round(convertElevation(m.elevation, unitSystem)),
+    rides: m.activityCount,
+  })), [months, unitSystem]);
 
-  // The five trend charts in mount order, after the zone chart. 
-  const trendCharts: TrendChartSpec[] = [
-    { data: distanceData, color: trendColors.distance, label: 'Distance', unit: distanceUnit(unitSystem) },
-    { data: timeData, color: trendColors.time, label: 'Riding Time', unit: 'hrs' },
-    { data: loadData, color: trendColors.load, label: 'Training Load', unit: 'TSS' },
-    { data: elevationData, color: trendColors.elevation, label: 'Elevation', unit: elevationUnit(unitSystem) },
-    { data: ridesData, color: trendColors.rides, label: 'Rides', unit: 'rides' },
-  ];
+  const series = useMemo<TrendSeries[]>(() => [
+    { key: 'distance', label: 'Distance', unit: distanceUnit(unitSystem) },
+    { key: 'time', label: 'Riding Time', unit: 'hrs' },
+    { key: 'load', label: 'Training Load', unit: 'TSS' },
+    { key: 'elevation', label: 'Elevation', unit: elevationUnit(unitSystem) },
+    { key: 'rides', label: 'Rides', unit: 'rides' },
+  ], [unitSystem]);
 
   // The gate: the console's opening print owns the main thread first —
   // a chart mount landing mid-print steals it and stutters the print's
   // cadence, badly on slow boxes — so nothing mounts until the gate
-  // opens. Then the charts mount one per beat in list order, so no
-  // commit block is ever larger than a single chart; the count derives
-  // from the list, so the beats keep up with edits to it.
-  const total = 1 + trendCharts.length; // the zone chart leads
+  // opens. Then each chart mounts on its own beat; two charts, two beats.
+  const total = 2; // zone chart leads, combined trend chart follows
   const [released, setReleased] = useState(0);
   useEffect(() => {
     if (!gateOpen) return;
@@ -162,21 +151,15 @@ export function TrendsSection({ months, preset, startDate, endDate, gateOpen }: 
           build={released >= 1}
         />
       </div>
-      {/* Charts 2..n: trend chart i mounts when released reaches i + 2. */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {trendCharts.map((chart, i) => (
-          <TrendChart
-            key={chart.label}
-            data={chart.data}
-            dataKey="value"
-            color={chart.color}
-            label={chart.label}
-            unit={chart.unit}
-            subtitle={subtitle}
-            build={released >= i + 2}
-          />
-        ))}
-      </div>
+      {/* Chart 2: all five trends share one indexed plot, with clickable
+          legend chips to toggle each series. */}
+      <CombinedTrendChart
+        data={combinedData}
+        series={series}
+        colors={trendColors}
+        subtitle={subtitle}
+        build={released >= 2}
+      />
     </section>
   );
 }
