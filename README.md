@@ -5,10 +5,14 @@
   </picture>
 </p>
 
-> EpicPedal: A personal cycling training dashboard that reads athlete data from
+> The over-engineered cycling training dashboard designed by committee for enterprise customers
+
+How can you know how your cycling season is going without a quarterly report?
+
+**EpicPedal**: A personal cycling training dashboard that reads athlete data from
 [intervals.icu](https://intervals.icu), aggregates server-side, and caches aggresively so page loads stay fast and upstream API stays quiet.  See my example dashboard hosted at [epicpedal.vercel.app](https://epicpedal.vercel.app/) 
->
-> Currently the platform supports only a single athlete, so you need to self-host your own if you want to see your own data. (It's easy with Docker!) Feel free to create a GitHub issue if you want to see the  dashboard extended for multiple athlete sign-ins.
+
+Currently the platform supports only a single athlete, so you need to self-host your own if you want to see your own data. (It's easy with Docker!) Feel free to create a GitHub issue if you want to see the  dashboard extended for multiple athlete sign-ins.
 
 ## Quick start
 

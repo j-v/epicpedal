@@ -101,11 +101,6 @@ export function InfoDialog({ isOpen, onClose }: InfoDialogProps) {
               </a>
               .
             </p>
-            <p>
-              Cheers,
-              <br />
-              Jon
-            </p>
           </div>
 
           <div className="about-meta">
