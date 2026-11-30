@@ -100,13 +100,13 @@ export function ReportConsole({ reportTitle, dateArg, busy, rideCount, rideFilte
 
   // The staged print (staged-print.tsx owns the cadence): the head is
   // the three pre-data lines, the full script adds the stats block and
-  // the write/done/prompt tail, and the ride count is the wake signal
-  // — a flight can land without the row count moving. onPrinted hands
-  // the floor back, and the page opens the chart gate on it.
+  // the write/done pair, and the ride count is the wake signal — a
+  // flight can land without the row count moving. onPrinted hands the
+  // floor back, and the page opens the chart gate on it.
   const { revealed, setRevealed } = useStagedPrint({
     busy,
     headEnd: HEAD_LINES,
-    total: stats.length + HEAD_LINES + 3, // + write + done + prompt
+    total: stats.length + HEAD_LINES + 2, // + write + done
     wake: rideCount,
     onComplete: onPrinted,
   });
@@ -171,12 +171,7 @@ export function ReportConsole({ reportTitle, dateArg, busy, rideCount, rideFilte
   print('done', <>
     <span className="c-dim">{'   '}{dotLeader('Report generated', LEADER_WIDTH)}</span>
     {' '}
-    <span className="c-ok">{`OK${durationMs != null ? ` · ${Math.round(durationMs)}ms` : ''}`}</span>
-  </>);
-  print('prompt', <>
-    <span className="c-cyan">C:\&gt;</span>
-    {' '}
-    <span className="cursor" />
+    <span className="c-ok">{`OK${durationMs != null ? ` · ${Math.round(durationMs)}ms` : ''}`}<span className="cursor" /></span>
   </>);
 
   return (

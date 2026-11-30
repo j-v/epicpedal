@@ -908,7 +908,7 @@ html[data-theme="dark"] .z7 { background: linear-gradient(180deg, #e8e0d0 0%, #d
   width: 9px;
   height: 15px;
   background: var(--text-muted);
-  animation: sync-blink 1.1s steps(1) infinite;
+  animation: sync-blink 1.1s linear infinite;
 }
 
 .chart-sub {
@@ -1333,11 +1333,18 @@ html[data-theme="dark"] .rdp-outside .rdp-day_button {
   width: 8px;
   height: 15px;
   background: #7fdcff;
-  animation: sync-blink 1.1s steps(1) infinite;
+  animation: sync-blink 1.1s linear infinite;
   vertical-align: -2px;
 }
 
-@keyframes sync-blink { 50% { opacity: 0; } }
+/* The console cursor's hard blink. Every keyframe is explicit on purpose:
+   Safari 18.5 fails to infer the implicit start/end values of an opacity
+   animation that uses steps(), so the box can be left stuck at the 50%
+   keyframe */
+@keyframes sync-blink {
+  0%, 49% { opacity: 1; }
+  50%, 99% { opacity: 0; } 
+}
 
 /* Phosphor night: the screen glows green with the rest of the app. */
 html[data-theme="dark"] .screen {

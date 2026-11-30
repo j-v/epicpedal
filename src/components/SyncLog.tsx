@@ -222,11 +222,7 @@ export function SyncLog({
   rangeRows.forEach((row, i) => print(`range-${i}`, row));
   if (athleteCommand) print('athlete-cmd', athleteCommand);
   athleteRows.forEach((row, i) => print(`athlete-${i}`, row));
-  print('prompt', <>
-    <span className="c-cyan">C:\EPIC&gt;</span>
-    {' '}
-    <span className="cursor" />
-  </>);
+  print('prompt', <span className="cursor" />);
 
   return (
     <div className={['terminal', className].filter(Boolean).join(' ')}>
