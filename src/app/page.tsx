@@ -44,6 +44,7 @@ interface PeriodStats {
   activityCount: number;
   zoneTime: number[];
   hrZoneTime: number[];
+  combinedZoneTime: number[];
   calories: number;
   avgPower: number | null;
 }
@@ -524,10 +525,11 @@ export default function Dashboard() {
               })()}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <ZoneChart zoneTime={stats.zoneTime} title="Power Zones" />
-              <ZoneChart zoneTime={stats.hrZoneTime} title="Heart Rate Zones" />
-            </div>
+            <ZoneChart
+              powerZoneTime={stats.zoneTime}
+              hrZoneTime={stats.hrZoneTime}
+              combinedZoneTime={stats.combinedZoneTime}
+            />
           </section>
 
           <TrendsSection
