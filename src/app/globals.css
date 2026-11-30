@@ -678,7 +678,13 @@ html[data-theme="dark"] button.date-chip:hover { filter: brightness(1.3); }
 .card-sub { margin-top: 8px; font-size: 12px; color: var(--text-muted); }
 
 /* ---- Sunken metric fields (latest ride, training load) ---- */
-.ride-body { padding: 18px 20px; }
+/* Grid rows stretch every panel to the tallest card in the row. Letting
+   the body grow (and pinning its metric row to the bottom) keeps the
+   numeric fields aligned along the panel's lower edge in every card. */
+.panel.panel-fill { display: flex; flex-direction: column; }
+.panel.panel-fill > .card-body,
+.panel.panel-fill > .ride-body { flex: 1 1 auto; }
+.ride-body { display: flex; flex-direction: column; padding: 18px 20px; }
 .ride-title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
 /* The ride title links out to intervals.icu as an old-web hyperlink:
    Netscape's link/visited/active trio (blue, purple, red flash), always
@@ -728,10 +734,23 @@ html[data-theme="dark"] .classic-link:active { color: var(--phos-ink-hot); }
   color: var(--text-muted);
   margin: 3px 0 14px;
 }
-.ride-metrics {
+/* Shared metric layout: a three-up grid of label/field pairs whose
+   sunken fields sit on the cell's bottom edge, so fields line up even
+   when one label wraps. */
+.ride-metrics,
+.metric-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+}
+.ride-metrics { gap: 10px; margin-top: auto; }
+.metric-grid { gap: 12px; }
+/* Pack the label and field against the bottom of the cell, so a label
+   that wraps grows upward instead of opening a gap above its field. */
+.metric-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
 }
 .m-label {
   font-size: 10px;

@@ -55,21 +55,21 @@ export function TrainingLoadCard({ ctl, atl, tsb }: TrainingLoadCardProps) {
   });
 
   return (
-    <Panel title={`Training Load — ${today}`}>
-      <div className="card-body grid grid-cols-3 gap-3">
-        <div className="min-w-0">
+    <Panel className="panel-fill" title={`Training Load — ${today}`}>
+      <div className="card-body metric-grid">
+        <div className="metric-cell">
           <div className="m-label">Fitness</div>
           <div className="plot m-field">
             <span className="m-value">{ctl != null ? ctl.toLocaleString() : '—'}</span>
           </div>
         </div>
-        <div className="min-w-0">
+        <div className="metric-cell">
           <div className="m-label">Fatigue</div>
           <div className="plot m-field">
             <span className="m-value">{atl != null ? atl.toLocaleString() : '—'}</span>
           </div>
         </div>
-        <div className="min-w-0">
+        <div className="metric-cell">
           <div className="m-label">Form ({formLabel(tsb)})</div>
           <div className="plot m-field">
             <span className={`m-value ${classFor(tsb)}`}>{tsb != null ? tsb.toLocaleString() : '—'}</span>

@@ -96,7 +96,7 @@ export function LatestRideCard({ latest }: { latest: LatestActivity }) {
   const metrics = buildMetrics(latest, unitSystem);
 
   return (
-    <Panel title="Most Recent Ride">
+    <Panel className="panel-fill" title="Most Recent Ride">
       <div className="ride-body">
         <h3 className="ride-title">
           {/* The ride title is the outbound link — an old-web hyperlink,
@@ -116,7 +116,7 @@ export function LatestRideCard({ latest }: { latest: LatestActivity }) {
         {metrics.length > 0 && (
           <div className="ride-metrics">
             {metrics.map(metric => (
-              <div key={metric.label} className="min-w-0">
+              <div key={metric.label} className="metric-cell">
                 <div className="m-label">{metric.label}</div>
                 <div className="plot m-field">
                   <span className="m-value">{metric.value}</span>
