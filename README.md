@@ -1,11 +1,14 @@
-# EpicPedal
-> Enterprise Pedaling Intelligence Console
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/epicpedal-banner.png">
+    <img src="docs/assets/epicpedal-banner.png" alt="EpicPedal — Enterprise Pedaling Intelligence Console">
+  </picture>
+</p>
 
-A personal cycling training dashboard that reads ride history, power/HR zone
-distributions, and daily training status from
-[intervals.icu](https://intervals.icu), aggregates them server-side, and caches aggresively so page loads stay fast and upstream API stays quiet.
-
-Currently the platform supports only a single athlete, so you need to self-host your own if you want to see your own data. (It's easy with Docker!) Feel free to create a GitHub issue if you want to see the  dashboard extended for multiple athlete sign-ins. See my example dashboard hosted at [epicpedal.vercel.app](https://epicpedal.vercel.app/) 
+> EpicPedal: A personal cycling training dashboard that reads athlete data from
+[intervals.icu](https://intervals.icu), aggregates server-side, and caches aggresively so page loads stay fast and upstream API stays quiet.  See my example dashboard hosted at [epicpedal.vercel.app](https://epicpedal.vercel.app/) 
+>
+> Currently the platform supports only a single athlete, so you need to self-host your own if you want to see your own data. (It's easy with Docker!) Feel free to create a GitHub issue if you want to see the  dashboard extended for multiple athlete sign-ins.
 
 ## Quick start
 

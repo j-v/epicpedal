@@ -735,21 +735,36 @@ html[data-theme="dark"] .classic-link:active { color: var(--phos-ink-hot); }
   margin: 3px 0 14px;
 }
 /* Shared metric layout: a three-up grid of label/field pairs whose
-   sunken fields sit on the cell's bottom edge, so fields line up even
-   when one label wraps. */
+   sunken fields are centred vertically in the panel. */
 .ride-metrics,
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.ride-metrics { gap: 10px; margin-top: auto; }
-.metric-grid { gap: 12px; }
-/* Pack the label and field against the bottom of the cell, so a label
-   that wraps grows upward instead of opening a gap above its field. */
+/* A tall row-mate leaves the ride card spare height: centre the metric
+   block in that space instead of pinning it to the bottom edge. */
+.ride-metrics { gap: 10px; margin-block: auto; }
+/* Labels share their own row across the columns (subgrid) and sit on
+   the bottom of it, so a wrapping label grows upward, every field lands
+   on the same line, and the pair is centred as a block in the panel. */
+.metric-grid {
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: 12px;
+}
+.metric-grid > .metric-cell {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  justify-content: normal;
+}
+.metric-grid > .metric-cell > .m-label { align-self: end; }
+/* Ride cells keep the label tucked against the field's top edge while
+   the pair sits centred in its row. */
 .metric-cell {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: center;
   min-width: 0;
 }
 .m-label {
